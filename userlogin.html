@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>FinTrack Pro | Client Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            transition: all 0.3s ease;
+            background: #f0f4f8;
+        }
+
+        body .bg-gradient {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -2;
+            background: radial-gradient(circle at 20% 30%, #f9fafc 0%, #eef2f6 50%, #e8ecf1 100%);
+            animation: bgPulse 8s ease-in-out infinite;
+        }
+
+        body .hero-content h1 {
+            background: linear-gradient(135deg, #1E293B, #3B82F6);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        body .hero-content p {
+            color: #475569;
+        }
+
+        body .hero-stats h3 {
+            color: #2563EB;
+        }
+
+        body .hero-stats p {
+            color: #64748B;
+        }
+
+        body .client-badge {
+            background: linear-gradient(135deg, #EFF6FF, #DBEAFE);
+            color: #1E40AF;
+        }
+
+        body .login-card h3 {
+            color: #0F172A;
+        }
+
+        body .login-card p {
+            color: #475569;
+        }
+
+        body .input-group label {
+            color: #334155;
+        }
+
+        body .input-group input {
+            background: #FFFFFF;
+            border: 1px solid #CBD5E1;
+            color: #0F172A;
+        }
+
+        body .input-group input::placeholder {
+            color: #94A3B8;
+        }
+
+        body .demo-credentials p {
+            color: #475569;
+        }
+
+        body .demo-credentials code {
+            color: #2563EB;
+        }
+
+        @keyframes bgPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.96; }
+        }
+
+        /* Floating soft particles - white theme version */
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .particle {
+            position: absolute;
+            background: linear-gradient(135deg, rgba(59,130,246,0.08), rgba(147,197,253,0.05));
+            border-radius: 50%;
+            animation: float 15s infinite ease-in-out;
+        }
+
+        @keyframes float {
+            0%, 100% {
+                transform: translateY(0) translateX(0) rotate(0deg);
+                opacity: 0.2;
+            }
+            25% {
+                transform: translateY(-30px) translateX(20px) rotate(90deg);
+                opacity: 0.4;
+            }
+            50% {
+                transform: translateY(-60px) translateX(-15px) rotate(180deg);
+                opacity: 0.3;
+            }
+            75% {
+                transform: translateY(-30px) translateX(25px) rotate(270deg);
+                opacity: 0.35;
+            }
+        }
+
+        /* Grid overlay - subtle light */
+        .grid-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+            background-image: linear-gradient(#CBD5E1 1px, transparent 1px),
+                linear-gradient(90deg, #CBD5E1 1px, transparent 1px);
+            background-size: 50px 50px;
+            opacity: 0.2;
+        }
+
+        /* Glowing orbs - soft blue for white bg */
+        .glow-orb {
+            position: fixed;
+            width: 300px;
+            height: 300px;
+            background: radial-gradient(circle, rgba(59,130,246,0.12), transparent 70%);
+            border-radius: 50%;
+            top: 20%;
+            right: -100px;
+            z-index: -1;
+            pointer-events: none;
+            animation: orbMove 20s infinite alternate;
+        }
+
+        .glow-orb-2 {
+            position: fixed;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(139,92,246,0.08), transparent 70%);
+            border-radius: 50%;
+            bottom: -150px;
+            left: -150px;
+            z-index: -1;
+            pointer-events: none;
+            animation: orbMove2 25s infinite alternate;
+        }
+
+        @keyframes orbMove {
+            0% {
+                transform: translateX(0) translateY(0);
+                opacity: 0.4;
+            }
+            100% {
+                transform: translateX(-80px) translateY(40px);
+                opacity: 0.7;
+            }
+        }
+
+        @keyframes orbMove2 {
+            0% {
+                transform: translateX(0) translateY(0);
+                opacity: 0.3;
+            }
+            100% {
+                transform: translateX(60px) translateY(-60px);
+                opacity: 0.6;
+            }
+        }
+
+        /* Main Container */
+        .main-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .hero-section {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 3rem;
+            flex-wrap: wrap;
+            width: 100%;
+        }
+
+        .hero-content {
+            flex: 1;
+        }
+
+        .hero-content h1 {
+            font-size: 3.2rem;
+            font-weight: 800;
+            margin-bottom: 1.5rem;
+            line-height: 1.2;
+        }
+
+        .hero-content p {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin-bottom: 2rem;
+        }
+
+        .hero-stats {
+            display: flex;
+            gap: 2rem;
+            margin-top: 2rem;
+        }
+
+        .hero-stats div {
+            text-align: center;
+        }
+
+        .hero-stats h3 {
+            font-size: 1.8rem;
+        }
+
+        .hero-stats p {
+            font-size: 0.8rem;
+            margin: 0;
+        }
+
+        /* Login wrapper */
+        .login-wrapper {
+            flex: 0.8;
+            min-width: 380px;
+        }
+
+        .login-card {
+            border-radius: 1.8rem;
+            padding: 2rem;
+            box-shadow: 0 20px 35px -12px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0,0,0,0.02);
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(2px);
+            border: 1px solid rgba(203, 213, 225, 0.6);
+        }
+
+        .client-badge {
+            padding: 0.3rem 1rem;
+            border-radius: 2rem;
+            font-size: 0.7rem;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .login-card h3 {
+            font-size: 1.5rem;
+            margin-bottom: 0.3rem;
+        }
+
+        .login-card p {
+            font-size: 0.85rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .input-group {
+            margin-bottom: 1.2rem;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 0.85rem 1rem;
+            border-radius: 1rem;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            font-family: inherit;
+            background: #FFFFFF;
+            border: 1px solid #CBD5E1;
+            color: #0F172A;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #3B82F6;
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.2);
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 0.85rem;
+            background: linear-gradient(135deg, #2563EB, #4F46E5);
+            color: white;
+            border: none;
+            border-radius: 1rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .login-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.3);
+        }
+
+        .login-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .error-message {
+            padding: 0.75rem 1rem;
+            border-radius: 0.75rem;
+            margin-bottom: 1.5rem;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            animation: shake 0.3s ease;
+            display: none;
+            background: rgba(239, 68, 68, 0.08);
+            border-left: 4px solid #EF4444;
+            color: #B91C1C;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .demo-credentials {
+            border-radius: 0.75rem;
+            padding: 1rem;
+            margin-top: 1rem;
+            background: #F8FAFE;
+            border: 1px solid #E2E8F0;
+        }
+
+        .demo-credentials p {
+            font-size: 0.7rem;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        .demo-credentials code {
+            display: block;
+            font-size: 0.7rem;
+            font-family: monospace;
+        }
+
+        @media (max-width: 968px) {
+            .hero-section {
+                flex-direction: column;
+                text-align: center;
+            }
+            .login-wrapper {
+                width: 100%;
+                min-width: auto;
+            }
+            .hero-stats {
+                justify-content: center;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .main-container {
+                padding: 1rem;
+            }
+            .login-card {
+                padding: 1.5rem;
+            }
+            .hero-content h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-gradient"></div>
+    <div class="grid-overlay"></div>
+    <div class="particles">
+        <div class="particle" style="width: 120px; height: 120px; top: 10%; left: 5%; animation-duration: 18s;"></div>
+        <div class="particle" style="width: 80px; height: 80px; top: 60%; left: 85%; animation-duration: 22s; animation-delay: 2s;"></div>
+        <div class="particle" style="width: 200px; height: 200px; top: 70%; left: 10%; animation-duration: 25s; animation-delay: 5s;"></div>
+        <div class="particle" style="width: 60px; height: 60px; top: 30%; left: 75%; animation-duration: 15s; animation-delay: 1s;"></div>
+        <div class="particle" style="width: 150px; height: 150px; top: 85%; left: 50%; animation-duration: 20s; animation-delay: 3s;"></div>
+        <div class="particle" style="width: 40px; height: 40px; top: 15%; left: 40%; animation-duration: 12s; animation-delay: 0s;"></div>
+        <div class="particle" style="width: 100px; height: 100px; top: 45%; left: 20%; animation-duration: 28s; animation-delay: 4s;"></div>
+    </div>
+    <div class="glow-orb"></div>
+    <div class="glow-orb-2"></div>
+
+    <div class="main-container">
+        <div class="hero-section">
+            <div class="hero-content">
+                <h1>View Your Projects,<br>Track Payments,<br>Stay Updated</h1>
+                <p>FinTrack Pro Client Portal helps you view your project status, track payment history, and communicate with your account manager — all in one secure place.</p>
+                <div class="hero-stats">
+                    <div><h3>24/7</h3><p>Portal Access</p></div>
+                    <div><h3>Real-time</h3><p>Updates</p></div>
+                    <div><h3>Secure</h3><p>Communication</p></div>
+                </div>
+            </div>
+
+            <div class="login-wrapper">
+                <div class="login-card">
+                    <div style="text-align: center;">
+                        <div class="client-badge"><i class="fas fa-user-circle"></i> Client Login · Secure Access</div>
+                    </div>
+                    <div style="text-align: center;">
+                        <h3>Welcome Client</h3>
+                        <p>Login to your account dashboard</p>
+                    </div>
+
+                    <div id="errorMessage" class="error-message">
+                        <i class="fas fa-exclamation-circle"></i>
+                        <span id="errorText">Invalid credentials</span>
+                    </div>
+
+                    <form id="loginForm">
+                        <div class="input-group">
+                            <label>Username</label>
+                            <input type="text" id="username" placeholder="Enter your username" autocomplete="off">
+                        </div>
+
+                        <div class="input-group">
+                            <label>Password</label>
+                            <input type="password" id="password" placeholder="Enter your password">
+                        </div>
+
+                        <button type="submit" class="login-btn" id="loginBtn">
+                            <i class="fas fa-sign-in-alt"></i> Access Client Portal
+                        </button>
+                    </form>
+
+                    <div class="demo-credentials">
+                        <p><i class="fas fa-info-circle"></i> Demo Credentials:</p>
+                        <code>Username: john_9876</code>
+                        <code>Password: FT@abc123456</code>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Supabase configuration
+        const supabaseUrl = 'https://qgxuifytedouxhigfxfw.supabase.co';
+        const supabaseKey = 'sb_publishable_RUIm4K2_ERU0DSht6rmZQQ_pXCRglp-';
+        const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+
+        // Login handler
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+            const loginBtn = document.getElementById('loginBtn');
+            const errorDiv = document.getElementById('errorMessage');
+            const errorText = document.getElementById('errorText');
+
+            if (!username || !password) {
+                errorText.textContent = 'Please enter both username and password';
+                errorDiv.style.display = 'flex';
+                setTimeout(() => { errorDiv.style.display = 'none'; }, 3000);
+                return;
+            }
+
+            loginBtn.disabled = true;
+            loginBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verifying...';
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from('client_credentials')
+                    .select('*')
+                    .eq('username', username)
+                    .eq('password', password)
+                    .maybeSingle();
+
+                if (error) throw error;
+
+                if (data) {
+                    const { data: clientData, error: clientError } = await supabaseClient
+                        .from('clients')
+                        .select('*')
+                        .eq('client_name', data.client_name)
+                        .eq('mobile', data.mobile)
+                        .limit(1);
+
+                    if (clientError) throw clientError;
+
+                    if (clientData && clientData.length > 0) {
+                        const clientInfo = {
+                            id: clientData[0].id,
+                            name: clientData[0].client_name,
+                            mobile: clientData[0].mobile,
+                            email: clientData[0].email,
+                            username: data.username
+                        };
+                        localStorage.setItem('currentClient', JSON.stringify(clientInfo));
+                        sessionStorage.setItem('currentClient', JSON.stringify(clientInfo));
+                        window.location.href = 'ClientDashboard.html';
+                    } else {
+                        errorText.textContent = 'Client account not found. Please contact admin.';
+                        errorDiv.style.display = 'flex';
+                        setTimeout(() => { errorDiv.style.display = 'none'; }, 3000);
+                    }
+                } else {
+                    errorText.textContent = 'Invalid username or password';
+                    errorDiv.style.display = 'flex';
+                    setTimeout(() => { errorDiv.style.display = 'none'; }, 3000);
+                }
+            } catch (err) {
+                console.error(err);
+                errorText.textContent = 'Login failed: ' + err.message;
+                errorDiv.style.display = 'flex';
+                setTimeout(() => { errorDiv.style.display = 'none'; }, 3000);
+            } finally {
+                loginBtn.disabled = false;
+                loginBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Access Client Portal';
+            }
+        });
+
+        document.getElementById('password').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                document.getElementById('loginForm').dispatchEvent(new Event('submit'));
+            }
+        });
+    </script>
+</body>
+</html>

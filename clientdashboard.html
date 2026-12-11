@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>FinTrack Pro | Client Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+            transition: all 0.3s ease;
+        }
+        .sidebar {
+            background: rgba(255, 255, 255, 0.95);
+            border-right: 1px solid rgba(0, 0, 0, 0.1);
+        }
+        .sidebar .nav-item { color: #475569; }
+        .sidebar .nav-item:hover { color: #3b82f6; background: rgba(59, 130, 246, 0.1); }
+        .sidebar .nav-item.active { background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; }
+        .card,
+        .filter-container,
+        .stat-card,
+        .top-bar,
+        .chat-card {
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+        .stat-value {
+            background: linear-gradient(135deg, #1e293b, #3b82f6);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .info-value { color: #1e293b; }
+        .data-table td { color: #334155; }
+        .data-table th { color: #64748b; }
+        .message-client { background: #dbeafe; color: #1e3a8a; }
+        .message-admin { background: #dcfce7; color: #166534; }
+        .card-title { color: #64748b; }
+        .stat-label { color: #64748b; }
+        .info-label { color: #64748b; }
+        .filter-label { color: #475569; }
+        .project-filter-select { background: #ffffff; color: #1e293b; border-color: #cbd5e1; }
+        .chat-header { color: #475569; background: rgba(0, 0, 0, 0.03); }
+        .chat-input { background: #ffffff; color: #1e293b; border-color: #cbd5e1; }
+        .empty-state { color: #64748b; }
+        .amount-paid { color: #059669; }
+        .amount-pending { color: #d97706; }
+        .status-completed { background: rgba(5, 150, 105, 0.1); color: #059669; }
+        .status-progress { background: rgba(59, 130, 246, 0.1); color: #2563eb; }
+        .logo i, .logo span { background: linear-gradient(135deg, #2563eb, #7c3aed); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .page-title { background: linear-gradient(135deg, #1e293b, #3b82f6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .attachment-link { background: rgba(59, 130, 246, 0.1); color: #2563eb; }
+        .form-group input, .form-group textarea, .form-group select { background: #ffffff; color: #1e293b; border-color: #cbd5e1; }
+        .form-group label { color: #475569; }
+        .modal-content { background: rgba(255, 255, 255, 0.98); border-color: #cbd5e1; }
+        .modal-header { border-bottom-color: #e2e8f0; }
+        .close-modal { color: #64748b; }
+        .file-item { background: rgba(59, 130, 246, 0.1); }
+        .file-item span { color: #2563eb; }
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #f0f2f5 0%, #e2e8f0 50%, #f1f5f9 100%);
+            z-index: -2;
+            animation: none;
+        }
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+            overflow: hidden;
+            display: none;
+        }
+        .app-container { display: flex; min-height: 100vh; }
+        .sidebar {
+            width: 280px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-right: 1px solid rgba(0, 0, 0, 0.1);
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            overflow-y: auto;
+            z-index: 100;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .sidebar-header { padding: 1.5rem; border-bottom: 1px solid rgba(0, 0, 0, 0.1); text-align: center; }
+        .logo { display: flex; align-items: center; justify-content: center; gap: 0.75rem; }
+        .logo i { font-size: 2rem; background: linear-gradient(135deg, #2563eb, #7c3aed); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .logo span { font-size: 1.3rem; font-weight: 700; background: linear-gradient(135deg, #2563eb, #7c3aed); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .nav-menu { padding: 1.5rem 1rem; }
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.75rem 1rem;
+            margin-bottom: 0.5rem;
+            border-radius: 0.75rem;
+            color: #475569;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+        .nav-item i { width: 22px; font-size: 1rem; }
+        .nav-item:hover { background: rgba(59, 130, 246, 0.1); color: #3b82f6; transform: translateX(5px); }
+        .nav-item.active { background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; box-shadow: 0 4px 15px rgba(59,130,246,0.3); }
+        .support-unread-badge {
+            margin-left: auto;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            min-width: 44px;
+            height: 22px;
+            padding: 0 0.45rem;
+            border-radius: 999px;
+            background: #ef4444;
+            color: white;
+            font-size: 0.65rem;
+            font-weight: 800;
+            line-height: 1;
+            box-shadow: 0 4px 10px rgba(239, 68, 68, 0.25);
+        }
+        .nav-item.active .support-unread-badge { background: rgba(255, 255, 255, 0.25); color: white; }
+        .sidebar-footer { padding: 1.5rem; border-top: 1px solid rgba(0, 0, 0, 0.1); margin-top: auto; position: absolute; bottom: 0; left: 0; right: 0; }
+        .footer-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem 1rem;
+            border-radius: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: none;
+        }
+        .logout-btn { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; }
+        .logout-btn:hover { background: rgba(239, 68, 68, 0.3); transform: translateX(-5px); }
+        .back-btn { background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.3); color: #60a5fa; }
+        .back-btn:hover { background: rgba(59, 130, 246, 0.3); transform: translateX(-5px); }
+        .main-content { flex: 1; margin-left: 280px; padding: 2rem; animation: fadeIn 0.5s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .top-bar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 1rem;
+            padding: 1rem 1.5rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+        .page-title { font-size: 1.5rem; font-weight: 600; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; background: linear-gradient(135deg, #1e293b, #3b82f6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .mode-badge { font-size: 0.7rem; padding: 0.2rem 0.8rem; border-radius: 2rem; font-weight: 600; background: linear-gradient(135deg, #10b981, #059669); color: white; }
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 1.5rem;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+        .card:hover { transform: translateY(-3px); box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.1); border-color: rgba(59, 130, 246, 0.3); }
+        .card-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; margin-bottom: 1.5rem; }
+        .stat-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 1rem;
+            padding: 1.2rem;
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        .stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #3b82f6, #8b5cf6); }
+        .stat-card:hover { transform: translateY(-5px); }
+        .stat-label { font-size: 0.75rem; color: #64748b; margin-bottom: 0.5rem; text-transform: uppercase; }
+        .stat-value { font-size: 1.8rem; font-weight: 800; background: linear-gradient(135deg, #1e293b, #3b82f6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .info-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+        .info-item { display: flex; flex-direction: column; gap: 0.25rem; }
+        .info-label { font-size: 0.7rem; color: #64748b; text-transform: uppercase; }
+        .info-value { font-weight: 600; color: #1e293b; }
+        .data-table { width: 100%; border-collapse: collapse; }
+        .data-table th { text-align: left; padding: 0.75rem 0; font-size: 0.7rem; font-weight: 600; color: #64748b; border-bottom: 1px solid rgba(0, 0, 0, 0.1); }
+        .data-table td { padding: 1rem 0.5rem 1rem 0; border-bottom: 1px solid rgba(0, 0, 0, 0.05); vertical-align: middle; color: #334155; }
+        .amount-paid { color: #059669; font-weight: 700; }
+        .amount-pending { color: #d97706; font-weight: 700; }
+        .payment-alert {
+            background: #fff7ed;
+            border: 1px solid #fed7aa;
+            border-left: 4px solid #f97316;
+            border-radius: 1rem;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .payment-alert.overdue {
+            background: #fef2f2;
+            border-color: #fecaca;
+            border-left-color: #dc2626;
+        }
+        .payment-alert.due-today {
+            background: #fffbeb;
+            border-color: #fde68a;
+            border-left-color: #d97706;
+        }
+        .payment-alert-title {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #0f172a;
+            font-weight: 800;
+            margin-bottom: 0.45rem;
+        }
+        .payment-alert-text {
+            color: #475569;
+            font-size: 0.88rem;
+            line-height: 1.5;
+            font-weight: 600;
+        }
+        .payment-alert-list {
+            display: grid;
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+        }
+        .payment-alert-item {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            background: rgba(255,255,255,0.65);
+            border: 1px solid rgba(251,146,60,0.25);
+            border-radius: 0.75rem;
+            padding: 0.65rem 0.75rem;
+            color: #334155;
+            font-size: 0.82rem;
+            font-weight: 700;
+        }
+        .payment-alert.overdue .payment-alert-item { border-color: rgba(220,38,38,0.18); }
+        .payment-alert.due-today .payment-alert-item { border-color: rgba(217,119,6,0.22); }
+        .due-label { color: #dc2626; white-space: nowrap; }
+        .today-label { color: #d97706; white-space: nowrap; }
+        .status-badge { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 2rem; font-size: 0.7rem; font-weight: 600; }
+        .status-completed { background: rgba(5, 150, 105, 0.1); color: #059669; }
+        .status-progress { background: rgba(59, 130, 246, 0.1); color: #2563eb; }
+        .status-high { background: rgba(245, 158, 11, 0.1); color: #fbbf24; }
+        .status-urgent { background: rgba(239, 68, 68, 0.1); color: #f87171; }
+        .empty-state { text-align: center; padding: 3rem; color: #64748b; }
+        .toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+        .toast { padding: 12px 20px; border-radius: 8px; color: white; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 10px; min-width: 250px; animation: slideInRight 0.3s ease; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+        .toast.success { background: #10b981; }
+        .toast.error { background: #ef4444; }
+        .toast.info { background: #3b82f6; }
+        @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(20px);
+            border-radius: 1.5rem;
+            max-width: 700px;
+            width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+            border: 1px solid #cbd5e1;
+            animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(50px); } to { opacity: 1; transform: translateY(0); } }
+        .modal-header { padding: 1.2rem 1.5rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+        .close-modal { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b; }
+        .modal-body { padding: 1.5rem; }
+        .modal-footer { padding: 1rem 1.5rem 1.5rem; display: flex; gap: 0.75rem; justify-content: flex-end; }
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; font-size: 0.75rem; font-weight: 600; color: #475569; margin-bottom: 0.3rem; }
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            padding: 0.7rem 0.9rem;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 0.7rem;
+            font-size: 0.9rem;
+            color: #1e293b;
+        }
+        .btn-primary, .btn-secondary {
+            padding: 0.6rem 1.2rem;
+            border-radius: 0.7rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+        }
+        .btn-primary { background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; }
+        .btn-secondary { background: rgba(100, 116, 139, 0.2); color: #1e293b; }
+        .file-upload-area { border: 2px dashed #cbd5e1; border-radius: 0.7rem; padding: 1rem; margin-top: 0.5rem; }
+        .file-list { margin-top: 0.5rem; max-height: 150px; overflow-y: auto; }
+        .file-item { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem; background: rgba(59, 130, 246, 0.1); border-radius: 0.5rem; margin-bottom: 0.3rem; }
+        .file-item span { font-size: 0.8rem; cursor: pointer; color: #2563eb; }
+        .file-item span:hover { text-decoration: underline; }
+        .remove-file { background: none; border: none; color: #ef4444; cursor: pointer; font-size: 0.8rem; }
+        .add-file-btn { background: rgba(59, 130, 246, 0.2); border: 1px solid rgba(59, 130, 246, 0.3); padding: 0.3rem 0.8rem; border-radius: 0.5rem; cursor: pointer; font-size: 0.7rem; margin-top: 0.5rem; }
+        .attachment-link { display: inline-flex; align-items: center; gap: 0.3rem; background: rgba(59, 130, 246, 0.1); padding: 0.3rem 0.6rem; border-radius: 0.4rem; font-size: 0.7rem; cursor: pointer; margin-right: 0.5rem; margin-bottom: 0.3rem; transition: all 0.2s; }
+        .attachment-link:hover { background: rgba(59, 130, 246, 0.2); transform: scale(1.02); }
+        .chat-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(20px); border-radius: 1rem; border: 1px solid rgba(0, 0, 0, 0.1); overflow: hidden; }
+        .chat-header { padding: 1rem; background: rgba(0, 0, 0, 0.03); border-bottom: 1px solid rgba(0, 0, 0, 0.1); font-weight: 600; color: #475569; }
+        .chat-messages { height: 400px; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 1rem; }
+        .message { max-width: 70%; padding: 0.75rem 1rem; border-radius: 1rem; word-wrap: break-word; }
+        .message-client { align-self: flex-end; background: #dbeafe; color: #1e3a8a; border-bottom-right-radius: 0.25rem; }
+        .message-admin { align-self: flex-start; background: #dcfce7; color: #166534; border-bottom-left-radius: 0.25rem; }
+        .chat-input-area { padding: 1rem; border-top: 1px solid rgba(0, 0, 0, 0.1); display: flex; gap: 0.5rem; }
+        .chat-input { flex: 1; padding: 0.75rem 1rem; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 0.75rem; color: #1e293b; resize: vertical; }
+        .send-btn { background: linear-gradient(135deg, #3b82f6, #8b5cf6); border: none; padding: 0.75rem 1.5rem; border-radius: 0.75rem; color: white; cursor: pointer; transition: all 0.3s; }
+        .filter-container { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(20px); border-radius: 1rem; padding: 1.5rem; margin-bottom: 1.5rem; border: 1px solid rgba(0, 0, 0, 0.1); }
+        .filter-label { font-size: 0.75rem; font-weight: 600; color: #475569; margin-bottom: 0.5rem; display: block; }
+        .project-filter-select { width: 100%; max-width: 400px; padding: 0.75rem 1rem; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 0.75rem; color: #1e293b; font-size: 0.9rem; cursor: pointer; }
+        .top-button-container { text-align: right; margin-bottom: 1rem; }
+        .add-req-top-btn { background: linear-gradient(135deg, #8b5cf6, #6366f1); border: none; padding: 0.7rem 1.8rem; border-radius: 2rem; color: white; cursor: pointer; font-size: 0.9rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.5rem; }
+        .edit-profile-btn { background: linear-gradient(135deg, #3b82f6, #8b5cf6); border: none; padding: 0.4rem 1rem; border-radius: 0.5rem; color: white; cursor: pointer; font-size: 0.75rem; margin-top: 1rem; display: inline-flex; align-items: center; gap: 0.5rem; }
+        .edit-profile-btn.hidden-btn { display: none; }
+        .file-preview-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 10000;
+            align-items: center;
+            justify-content: center;
+        }
+        .file-preview-content { background: rgba(255,255,255,0.98); border-radius: 1rem; width: 90%; max-width: 900px; max-height: 90vh; overflow: hidden; display: flex; flex-direction: column; }
+        .file-preview-header { padding: 1rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+        .file-preview-body { padding: 1rem; overflow: auto; flex: 1; text-align: center; }
+        .file-preview-body img { max-width: 100%; max-height: 70vh; }
+        .file-preview-body iframe { width: 100%; height: 70vh; border: none; }
+        .close-file-preview { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b; }
+        .download-file-btn { background: linear-gradient(135deg, #10b981, #059669); border: none; padding: 0.3rem 0.8rem; border-radius: 0.5rem; color: white; cursor: pointer; margin-left: 0.5rem; }
+        .online-status { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #10b981; margin-left: 8px; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.2); } 100% { opacity: 1; transform: scale(1); } }
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(-100%); }
+            .main-content { margin-left: 0; padding: 1rem; }
+            .stats-grid { grid-template-columns: 1fr; }
+            .info-grid { grid-template-columns: 1fr; }
+            .data-table { display: block; overflow-x: auto; }
+        }
+    </style>
+</head>
+<body class="light-mode">
+    <div class="app-container">
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header"><div class="logo"><i class="fas fa-chart-line"></i><span>FinTrack Pro</span></div></div>
+            <nav class="nav-menu" id="navMenu">
+                <div class="nav-item" data-tab="overview"><i class="fas fa-tachometer-alt"></i><span>Dashboard</span></div>
+                <div class="nav-item" data-tab="profile"><i class="fas fa-user-circle"></i><span>Profile</span></div>
+                <div class="nav-item" data-tab="projects"><i class="fas fa-folder"></i><span>Projects</span></div>
+                <div class="nav-item" data-tab="payments"><i class="fas fa-credit-card"></i><span>Payments</span></div>
+                <div class="nav-item client-only" data-tab="chat"><i class="fas fa-comments"></i><span>Support Chat</span><span class="support-unread-badge" id="supportUnreadBadge">0 msg</span></div>
+            </nav>
+            <div class="sidebar-footer" id="sidebarFooter"></div>
+        </aside>
+
+        <main class="main-content">
+            <div class="top-bar">
+                <div class="page-title"><span id="pageTitle">Dashboard</span><span id="modeBadge" class="mode-badge">Client Portal</span></div>
+            </div>
+
+            <div id="overviewTab" class="tab-content">
+                <div class="stats-grid" id="statsGrid">
+                    <div class="stat-card"><div class="stat-label">Projects</div><div class="stat-value" id="statProjects">0</div></div>
+                    <div class="stat-card"><div class="stat-label">Total Quotation</div><div class="stat-value" id="statQuotation">₹0</div></div>
+                    <div class="stat-card"><div class="stat-label">Total Paid</div><div class="stat-value" id="statPaid">₹0</div></div>
+                    <div class="stat-card"><div class="stat-label">Total Pending</div><div class="stat-value" id="statPending">₹0</div></div>
+                </div>
+                <div id="paymentReminderAlert"></div>
+                <div class="card"><div class="card-title"><i class="fas fa-user-circle"></i><span>Client Information</span></div><div class="info-grid" id="clientInfo">
+                    <div class="info-item"><span class="info-label">Name</span><span class="info-value" id="clientName">Loading...</span></div>
+                    <div class="info-item"><span class="info-label">Mobile</span><span class="info-value" id="clientMobile">Loading...</span></div>
+                    <div class="info-item"><span class="info-label">Since</span><span class="info-value" id="clientSince">Loading...</span></div>
+                </div></div>
+            </div>
+
+            <div id="profileTab" class="tab-content" style="display:none;">
+                <div class="card">
+                    <div class="card-title"><i class="fas fa-user-circle"></i><span>My Profile Details</span></div>
+                    <div id="profileCard"></div>
+                    <button class="edit-profile-btn" id="editProfileBtn"><i class="fas fa-pen"></i> Edit My Profile</button>
+                </div>
+            </div>
+
+            <div id="projectsTab" class="tab-content" style="display:none;">
+                <div class="filter-container">
+                    <label class="filter-label"><i class="fas fa-filter"></i> Select Project</label>
+                    <select id="projectFilterSelect" class="project-filter-select"><option value="">-- Select a Project --</option></select>
+                </div>
+                <div class="top-button-container" id="topButtonContainer" style="display: none;">
+                    <button class="add-req-top-btn" id="topAddReqBtn"><i class="fas fa-plus-circle"></i> + Add New Requirement</button>
+                </div>
+                <div id="selectedProjectContainer"></div>
+            </div>
+
+            <div id="paymentsTab" class="tab-content" style="display:none;">
+                <div class="card"><div class="card-title"><i class="fas fa-history"></i><span>Payment History</span></div><div id="paymentsList"><div class="empty-state">No payments found</div></div></div>
+            </div>
+
+            <div id="chatTab" class="tab-content client-only-content" style="display:none;">
+                <div class="card"><div class="card-title"><i class="fas fa-comments"></i><span>Enquiry & Support <span class="online-status"></span></span></div>
+                <div class="chat-card">
+                    <div class="chat-header"><i class="fas fa-headset"></i> Support Team - Real-time Chat <span id="connectionStatus" style="font-size:0.7rem; margin-left:10px;">🟡 Connecting...</span></div>
+                    <div class="chat-messages" id="chatMessages"><div class="empty-state"><i class="fas fa-spinner fa-spin"></i> Loading messages...</div></div>
+                    <div class="chat-input-area"><textarea class="chat-input" id="chatInput" rows="2" placeholder="Type your message..."></textarea><button class="send-btn" id="sendBtn"><i class="fas fa-paper-plane"></i> Send</button></div>
+                </div></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="requirementModal" class="modal"><div class="modal-content"><div class="modal-header"><h3>Add Requirement</h3><button class="close-modal" id="closeReqModal">&times;</button></div><div class="modal-body"><input type="hidden" id="reqProjectId"><div class="form-group"><label>Project</label><input type="text" id="reqProjectName" readonly></div><div class="form-group"><label>Title</label><input type="text" id="reqTitle" placeholder="Enter requirement title"></div><div class="form-group"><label>Description</label><textarea id="reqDescription" rows="4" placeholder="Describe your requirement in detail..."></textarea></div><div class="form-group"><label>Priority</label><select id="reqPriority"><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></div><div class="form-group"><label><i class="fas fa-paperclip"></i> Attachments</label><div class="file-upload-area"><input type="file" id="fileInput" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" style="display:none;"><button type="button" class="add-file-btn" id="addFileBtn"><i class="fas fa-plus"></i> Add Files</button><div class="file-list" id="fileList"></div></div></div></div><div class="modal-footer"><button class="btn-secondary" id="cancelReqBtn">Cancel</button><button class="btn-primary" id="submitReqBtn">Submit</button></div></div></div>
+    <div id="editProfileModal" class="modal"><div class="modal-content"><div class="modal-header"><h3>Edit My Profile</h3><button class="close-modal" id="closeEditProfileModal">&times;</button></div><div class="modal-body"><div class="form-group"><label>Full Name</label><input type="text" id="editClientName" placeholder="Enter your full name"></div><div class="form-group"><label>Mobile Number</label><input type="tel" id="editClientMobile" placeholder="Enter mobile number"></div><div class="form-group"><label>Email Address</label><input type="email" id="editClientEmail" placeholder="Enter your email address"></div><div class="form-group"><label>Home Address</label><textarea id="editClientAddress" rows="2" placeholder="Enter your home address"></textarea></div></div><div class="modal-footer"><button class="btn-secondary" id="cancelEditProfileBtn">Cancel</button><button class="btn-primary" id="saveProfileBtn">Save Changes</button></div></div></div>
+    <div id="filePreviewModal" class="file-preview-modal"><div class="file-preview-content"><div class="file-preview-header"><span id="previewFileName">File Preview</span><div><button class="download-file-btn" id="downloadFileBtn"><i class="fas fa-download"></i> Download</button><button class="close-file-preview" id="closeFilePreviewBtn">&times;</button></div></div><div class="file-preview-body" id="filePreviewBody"><div class="empty-state">Loading preview...</div></div></div></div>
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script>
+        // Supabase configuration
+        const supabaseUrl = 'https://qgxuifytedouxhigfxfw.supabase.co';
+        const supabaseKey = 'sb_publishable_RUIm4K2_ERU0DSht6rmZQQ_pXCRglp-';
+        const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+        
+        let currentUser = null, clientData = null, clientProjects = [], allPayments = [], allRequirements = [], allEnquiries = [];
+        let currentSelectedProjectId = null, realtimeChannel = null, projectRealtimeChannel = null, isAdmin = false;
+        let selectedFiles = [];
+        let currentFileUrl = null;
+        let reconnectAttempts = 0;
+
+        // Helper functions
+        function escapeHtml(s){ return String(s||'').replace(/[&<>]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[m]); }
+        function formatCurrency(a){ return '₹'+(a||0).toLocaleString('en-IN'); }
+        function formatDate(d){ return d?new Date(d).toLocaleDateString('en-IN'):'-'; }
+        function isProjectOverdue(project) {
+            if (!project?.due_date || (project.pendingAmount || 0) <= 0) return false;
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            const due = new Date(project.due_date); due.setHours(0, 0, 0, 0);
+            return due < today;
+        }
+
+        function getProjectDueStatus(project) {
+            if (!project?.due_date || (project.pendingAmount || 0) <= 0) {
+                return { level: 'pending', label: 'Due date not set' };
+            }
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            const due = new Date(project.due_date); due.setHours(0, 0, 0, 0);
+            const daysLeft = Math.ceil((due - today) / 86400000);
+            if (daysLeft < 0) return { level: 'overdue', label: `Overdue by ${Math.abs(daysLeft)} day(s)` };
+            if (daysLeft === 0) return { level: 'today', label: 'Due today' };
+            if (daysLeft <= 3) return { level: 'soon', label: `Due in ${daysLeft} day(s)` };
+            return { level: 'pending', label: `Due: ${formatDate(project.due_date)}` };
+        }
+
+        function buildPaymentAlert() {
+            if (isAdmin) return '';
+            const pendingProjects = (clientProjects || []).filter(project => (project.pendingAmount || 0) > 0);
+            if (!pendingProjects.length) return '';
+
+            const projectStatuses = pendingProjects.map(project => ({ project, status: getProjectDueStatus(project) }));
+            const hasOverdue = projectStatuses.some(item => item.status.level === 'overdue');
+            const hasDueToday = projectStatuses.some(item => item.status.level === 'today');
+            const hasDueSoon = projectStatuses.some(item => item.status.level === 'soon');
+            const alertClass = hasOverdue ? 'overdue' : (hasDueToday || hasDueSoon ? 'due-today' : '');
+            const title = hasOverdue ? 'Payment Overdue' : (hasDueToday ? 'Payment Due Today' : (hasDueSoon ? 'Payment Due Soon' : 'Payment Pending'));
+            const icon = hasOverdue ? 'calendar-times' : (hasDueToday || hasDueSoon ? 'triangle-exclamation' : 'bell');
+            const totalPending = pendingProjects.reduce((sum, project) => sum + (project.pendingAmount || 0), 0);
+            const rows = projectStatuses.map(({ project, status }) => {
+                const labelClass = status.level === 'overdue' ? 'due-label' : (status.level === 'today' || status.level === 'soon' ? 'today-label' : '');
+                return `<div class="payment-alert-item">
+                    <span>${escapeHtml(project.project_name)} - <span class="amount-pending">${formatCurrency(project.pendingAmount)}</span></span>
+                    <span class="${labelClass}">${status.label}</span>
+                </div>`;
+            }).join('');
+
+            return `<div class="payment-alert ${alertClass}">
+                <div class="payment-alert-title"><i class="fas fa-${icon}"></i> ${title}</div>
+                <div class="payment-alert-text">Automatic due date warning: your pending payment total is <strong>${formatCurrency(totalPending)}</strong>. Please complete the payment at your earliest convenience.</div>
+                <div class="payment-alert-list">${rows}</div>
+            </div>`;
+        }
+
+        function showAutomaticDueWarning() {
+            if (isAdmin || !clientData) return;
+            const warningProjects = (clientProjects || [])
+                .map(project => ({ project, status: getProjectDueStatus(project) }))
+                .filter(item => ['overdue', 'today', 'soon'].includes(item.status.level));
+            if (!warningProjects.length) return;
+
+            const todayKey = new Date().toISOString().slice(0, 10);
+            const storageKey = `dueWarningShown_${clientData.id}_${todayKey}`;
+            if (localStorage.getItem(storageKey)) return;
+
+            const hasOverdue = warningProjects.some(item => item.status.level === 'overdue');
+            const hasToday = warningProjects.some(item => item.status.level === 'today');
+            const title = hasOverdue ? 'Payment overdue' : (hasToday ? 'Payment due today' : 'Payment due soon');
+            showToast(`${title}: please check your dashboard payment warning.`, 'info');
+            localStorage.setItem(storageKey, '1');
+        }
+
+        function showToast(message, type) {
+            let c=document.getElementById('toastContainer'), t=document.createElement('div'); 
+            t.className=`toast ${type}`; t.innerHTML=`<i class="fas ${type==='success'?'fa-check-circle':'fa-info-circle'}"></i> ${message}`; 
+            c.appendChild(t); setTimeout(()=>t.remove(),4000); 
+        }
+
+        function getSupportSeenKey() {
+            return clientData ? `supportChatLastSeen_${clientData.id}` : '';
+        }
+
+        function getSupportMessageTime(message) {
+            return new Date(message.replied_at || message.updated_at || message.created_at || 0).getTime();
+        }
+
+        function isSupportMessage(message) {
+            return message.sender === 'admin' || !!message.admin_reply;
+        }
+
+        function updateSupportUnreadBadge() {
+            if (isAdmin || !clientData) return;
+            const badge = document.getElementById('supportUnreadBadge');
+            if (!badge) return;
+            const chatNav = document.querySelector('.nav-item[data-tab="chat"]');
+            if (chatNav?.classList.contains('active')) {
+                localStorage.setItem(getSupportSeenKey(), Date.now().toString());
+                badge.style.display = 'none';
+                return;
+            }
+            const lastSeen = Number(localStorage.getItem(getSupportSeenKey()) || 0);
+            const unreadCount = allEnquiries.filter(message => isSupportMessage(message) && getSupportMessageTime(message) > lastSeen).length;
+            if (unreadCount > 0) {
+                badge.innerText = `${unreadCount > 99 ? '99+' : unreadCount} msg`;
+                badge.style.display = 'inline-flex';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+
+        function markSupportChatSeen() {
+            if (isAdmin || !clientData) return;
+            localStorage.setItem(getSupportSeenKey(), Date.now().toString());
+            updateSupportUnreadBadge();
+        }
+        
+        function renderChatMessages() { 
+            if(isAdmin) return;
+            let c = document.getElementById('chatMessages'); 
+            if(!c) return;
+            if(!allEnquiries || allEnquiries.length === 0){ 
+                c.innerHTML = '<div class="empty-state">No messages. Start a conversation!</div>'; 
+                return; 
+            }
+            let html = ''; 
+            const sorted = [...allEnquiries].sort((a,b) => new Date(a.created_at) - new Date(b.created_at));
+            sorted.forEach(m => { 
+                if (m.message && m.sender === 'client') {
+                    html += `<div class="message message-client"><div><i class="fas fa-user"></i> You <span style="font-size:0.6rem;">${formatDate(m.created_at)}</span></div><div>${escapeHtml(m.message)}</div></div>`;
+                }
+                else if (m.message && m.sender === 'admin') {
+                    html += `<div class="message message-admin"><div><i class="fas fa-headset"></i> Support Team <span style="font-size:0.6rem;">${formatDate(m.created_at)}</span></div><div>${escapeHtml(m.message)}</div></div>`;
+                }
+                else if (m.admin_reply) {
+                    html += `<div class="message message-admin"><div><i class="fas fa-headset"></i> Support Team <span style="font-size:0.6rem;">${formatDate(m.replied_at || m.updated_at)}</span></div><div>${escapeHtml(m.admin_reply)}</div></div>`;
+                }
+            });
+            c.innerHTML = html; 
+            c.scrollTop = c.scrollHeight;
+        }
+
+        function previewFile(fileUrl, fileName) {
+            currentFileUrl = fileUrl;
+            document.getElementById('previewFileName').innerText = fileName || 'File Preview';
+            const previewBody = document.getElementById('filePreviewBody');
+            const fileExt = fileName.split('.').pop().toLowerCase();
+            if (fileExt === 'pdf') {
+                previewBody.innerHTML = `<iframe src="${fileUrl}" frameborder="0"></iframe>`;
+            } else if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(fileExt)) {
+                previewBody.innerHTML = `<img src="${fileUrl}" alt="${fileName}">`;
+            } else {
+                previewBody.innerHTML = `<div class="empty-state"><i class="fas fa-file fa-3x"></i><p>Preview not available</p><a href="${fileUrl}" download>Download</a></div>`;
+            }
+            document.getElementById('filePreviewModal').style.display = 'flex';
+        }
+        
+        function downloadFile() { if (currentFileUrl) window.open(currentFileUrl, '_blank'); }
+
+        // Authentication
+        async function checkAccess() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const adminParam = urlParams.get('admin') === 'true';
+            
+            if(adminParam) { 
+                isAdmin = true; 
+                const clientId = urlParams.get('id');
+                if(!clientId || isNaN(parseInt(clientId))) {
+                    showToast('Admin access requires valid client ID', 'error');
+                    setTimeout(() => { window.location.href = 'clients.html'; }, 1500);
+                    return null;
+                }
+                return parseInt(clientId);
+            }
+            
+            const stored = localStorage.getItem('currentClient') || sessionStorage.getItem('currentClient');
+            if(stored) { 
+                currentUser = JSON.parse(stored); 
+                isAdmin = false; 
+                return currentUser.id; 
+            }
+            showLoginModal(); 
+            return null;
+        }
+
+        function showLoginModal() {
+            const modalDiv = document.createElement('div'); 
+            modalDiv.id = 'loginModal'; 
+            modalDiv.style.cssText = 'position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.95); backdrop-filter:blur(10px); z-index:10000; display:flex; align-items:center; justify-content:center;';
+            modalDiv.innerHTML = `<div style="background:rgba(255,255,255,0.98); border-radius:1.5rem; padding:2rem; max-width:400px; width:90%; border:1px solid #cbd5e1;">
+                <div style="text-align:center;"><i class="fas fa-chart-line" style="font-size:2.5rem;"></i><h2 style="margin-top:0.5rem; color:#1e293b;">Client Login</h2><p style="color:#64748b;">Enter your Mobile Number</p></div>
+                <div class="form-group"><label>Mobile Number</label><input type="tel" id="loginMobile" placeholder="Enter your registered mobile number" style="width:100%; padding:0.7rem; background:#ffffff; border:1px solid #cbd5e1; border-radius:0.7rem; color:#1e293b;"></div>
+                <button id="doLogin" style="width:100%; padding:0.7rem; background:linear-gradient(135deg,#3b82f6,#8b5cf6); border:none; border-radius:0.7rem; color:white; font-weight:600; cursor:pointer;">Login</button>
+                <p style="text-align:center; margin-top:1rem; font-size:0.7rem; color:#64748b;">Use your registered mobile number</p></div>`;
+            document.body.appendChild(modalDiv);
+            
+            document.getElementById('doLogin').onclick = async () => {
+                const mobile = document.getElementById('loginMobile').value.trim();
+                if(!mobile){ showToast('Enter mobile number','error'); return; }
+                const { data, error } = await supabaseClient.from('clients').select('*').eq('mobile', mobile).maybeSingle();
+                if(error) { showToast('Database error', 'error'); return; }
+                if(data) {
+                    localStorage.setItem('currentClient', JSON.stringify({ id: data.id, name: data.client_name, mobile: data.mobile }));
+                    modalDiv.remove();
+                    window.location.reload();
+                } else { showToast('Mobile number not found', 'error'); }
+            };
+        }
+
+        // Role based UI - CLIENT can edit profile, ADMIN only view
+        function applyRoleUI() {
+            const footerDiv = document.getElementById('sidebarFooter');
+            const editBtn = document.getElementById('editProfileBtn');
+            
+            if(isAdmin) {
+                // Admin mode: hide chat tab, show "Back to Clients" button, HIDE edit button (admin cannot edit)
+                document.querySelectorAll('.client-only, .client-only-content').forEach(el => el.style.display = 'none');
+                document.getElementById('modeBadge').innerText = 'Admin View Only';
+                if(footerDiv) {
+                    footerDiv.innerHTML = `<button class="footer-btn back-btn" id="backToClientsBtn"><i class="fas fa-arrow-left"></i><span>Back to Clients</span></button>`;
+                    document.getElementById('backToClientsBtn')?.addEventListener('click', () => { window.location.href = 'clients.html'; });
+                }
+                // Admin: Hide Edit Profile button - admin can only view, not edit
+                if(editBtn) editBtn.style.display = 'none';
+            } else {
+                // Client mode: show everything, client can edit their own profile
+                document.querySelectorAll('.client-only').forEach(el => el.style.display = '');
+                document.querySelectorAll('.client-only-content').forEach(el => el.style.display = 'none');
+                document.getElementById('modeBadge').innerText = 'Client Portal';
+                if(footerDiv) {
+                    footerDiv.innerHTML = `<button class="footer-btn logout-btn" id="logoutBtn"><i class="fas fa-sign-out-alt"></i><span>Logout</span></button>`;
+                    document.getElementById('logoutBtn')?.addEventListener('click', logout);
+                }
+                const btnContainer = document.getElementById('topButtonContainer');
+                if(btnContainer) btnContainer.style.display = 'none';
+                // Client: SHOW Edit Profile button - client can edit own profile
+                if(editBtn) editBtn.style.display = 'inline-flex';
+            }
+        }
+
+        // Update profile - ONLY CLIENT can update their own profile (or admin via separate flow, but we restrict)
+        async function updateClientProfile() {
+            // Only allow non-admin (actual client) to edit their own profile
+            if(isAdmin) { 
+                showToast('Admin cannot edit client profiles. Only clients can edit their own profile.', 'error'); 
+                return; 
+            }
+            const newName = document.getElementById('editClientName').value.trim();
+            const newMobile = document.getElementById('editClientMobile').value.trim();
+            const newEmail = document.getElementById('editClientEmail').value.trim();
+            const newAddress = document.getElementById('editClientAddress').value.trim();
+            if(!newName || !newMobile) { showToast('Please fill all required fields', 'error'); return; }
+            if(!/^\d{10}$/.test(newMobile)) { showToast('Enter a valid 10 digit mobile number', 'error'); return; }
+            try {
+                const oldName = clientData.client_name;
+                const oldMobile = clientData.mobile;
+                const { error } = await supabaseClient.from('clients').update({
+                    client_name: newName, mobile: newMobile, email: newEmail, address: newAddress 
+                }).eq('client_name', oldName).eq('mobile', oldMobile);
+                if(error) throw error;
+
+                await Promise.allSettled([
+                    supabaseClient.from('client_credentials').update({
+                        client_name: newName,
+                        mobile: newMobile
+                    }).eq('client_name', oldName).eq('mobile', oldMobile),
+                    supabaseClient.from('enquiries').update({
+                        client_name: newName,
+                        client_mobile: newMobile
+                    }).eq('client_name', oldName).eq('client_mobile', oldMobile)
+                ]);
+
+                clientData.client_name = newName; 
+                clientData.mobile = newMobile; 
+                clientData.email = newEmail; 
+                clientData.address = newAddress;
+                clientProjects = clientProjects.map(project => ({
+                    ...project,
+                    client_name: newName,
+                    mobile: newMobile,
+                    email: newEmail,
+                    address: newAddress
+                }));
+                localStorage.setItem('currentClient', JSON.stringify({ 
+                    id: clientData.id, name: newName, mobile: newMobile, email: newEmail, address: newAddress 
+                }));
+                renderOverview();
+                showToast('Profile updated successfully!', 'success');
+                document.getElementById('editProfileModal').style.display = 'none';
+            } catch(e) { showToast('Error updating profile: ' + e.message, 'error'); }
+        }
+
+        // Realtime chat setup
+        async function setupRealtimeChat() {
+            if (!clientData || isAdmin) return;
+            if (realtimeChannel) {
+                try { await supabaseClient.removeChannel(realtimeChannel); } catch(e) {}
+            }
+            const statusSpan = document.getElementById('connectionStatus');
+            if(statusSpan) statusSpan.innerHTML = '🟡 Connecting...';
+
+            const realtimeFilter = clientData.mobile ? `client_mobile=eq.${clientData.mobile}` : `client_id=eq.${clientData.id}`;
+            
+            realtimeChannel = supabaseClient
+                .channel(`realtime:enquiries:client=${clientData.id}`)
+                .on('postgres_changes', 
+                    { event: 'INSERT', schema: 'public', table: 'enquiries', filter: realtimeFilter }, 
+                    async (payload) => {
+                        const newMsg = payload.new;
+                        allEnquiries.push(newMsg);
+                        renderChatMessages();
+                        updateSupportUnreadBadge();
+                        if (newMsg.sender === 'admin') showToast('New reply from Support Team!', 'info');
+                    }
+                )
+                .on('postgres_changes',
+                    { event: 'UPDATE', schema: 'public', table: 'enquiries', filter: realtimeFilter },
+                    async (payload) => {
+                        const updatedMsg = payload.new;
+                        const index = allEnquiries.findIndex(m => m.id === updatedMsg.id);
+                        if (index !== -1) { 
+                            allEnquiries[index] = updatedMsg; 
+                            renderChatMessages(); 
+                            updateSupportUnreadBadge();
+                            if(updatedMsg.admin_reply) showToast('New reply from Support Team!', 'info'); 
+                        }
+                    }
+                )
+                .subscribe((status) => { 
+                    if(statusSpan) {
+                        if(status === 'SUBSCRIBED') {
+                            statusSpan.innerHTML = '🟢 Connected (Real-time)';
+                            reconnectAttempts = 0;
+                        } else if(status === 'CHANNEL_ERROR') {
+                            statusSpan.innerHTML = '🔴 Connection error - reconnecting...';
+                            if(reconnectAttempts < 5) {
+                                setTimeout(() => setupRealtimeChat(), 3000);
+                                reconnectAttempts++;
+                            }
+                        } else statusSpan.innerHTML = '🟡 Connecting...';
+                    }
+                });
+        }
+
+        async function saveMessageToSupabase(message) {
+            try {
+                const { data, error } = await supabaseClient.from('enquiries').insert([{
+                    client_id: clientData.id, client_name: clientData.client_name, client_mobile: clientData.mobile,
+                    message: message, sender: 'client', status: 'pending', created_at: new Date().toISOString(), is_read: false
+                }]).select();
+                if (error) throw error;
+                if (data && data[0]) { allEnquiries.push(data[0]); renderChatMessages(); }
+                return true;
+            } catch(e) { showToast('Failed to send message: ' + e.message, 'error'); return false; }
+        }
+
+        async function loadEnquiries() { 
+            if(!clientData || isAdmin) return; 
+            try {
+                let query = supabaseClient.from('enquiries').select('*').order('created_at', { ascending: true });
+                query = clientData.mobile ? query.eq('client_mobile', clientData.mobile) : query.eq('client_id', clientData.id);
+                const { data, error } = await query;
+                if (error) throw error;
+                allEnquiries = data || []; 
+                renderChatMessages();
+                updateSupportUnreadBadge();
+            } catch(e) { 
+                allEnquiries = [];
+                renderChatMessages();
+                updateSupportUnreadBadge();
+            }
+        }
+        
+        async function sendMessage() { 
+            if(isAdmin) return; 
+            let msg = document.getElementById('chatInput').value.trim(); 
+            if(!msg) return; 
+            const success = await saveMessageToSupabase(msg);
+            if (success) { document.getElementById('chatInput').value = ''; showToast('Message sent!', 'success'); }
+        }
+
+        async function setupRealtimeProjectUpdates() {
+            if (!clientData) return;
+            if (projectRealtimeChannel) {
+                try { await supabaseClient.removeChannel(projectRealtimeChannel); } catch(e) {}
+            }
+
+            projectRealtimeChannel = supabaseClient
+                .channel(`realtime:clients:dashboard=${clientData.id}`)
+                .on('postgres_changes',
+                    { event: 'UPDATE', schema: 'public', table: 'clients' },
+                    async (payload) => {
+                        const updated = payload.new || {};
+                        const knownIds = new Set((clientProjects || []).map(project => project.id));
+                        if (updated.id !== clientData.id && !knownIds.has(updated.id)) return;
+
+                        const selectedBefore = currentSelectedProjectId;
+                        await loadData(clientData.id);
+                        if (selectedBefore && clientProjects.some(project => project.id == selectedBefore)) {
+                            const select = document.getElementById('projectFilterSelect');
+                            if (select) select.value = String(selectedBefore);
+                            displaySelectedProject(selectedBefore);
+                        }
+                    }
+                )
+                .subscribe();
+        }
+
+        // Main data loading
+        async function loadData(clientId) {
+            try {
+                showToast('Loading data...', 'info');
+                const selectedBefore = currentSelectedProjectId;
+                const { data: singleClient, error: clientError } = await supabaseClient
+                    .from('clients').select('*').eq('id', clientId).single();
+                if (clientError) throw clientError;
+                
+                const { data: allProjects, error: projError } = await supabaseClient
+                    .from('clients').select('*').eq('mobile', singleClient.mobile);
+                if (projError) throw projError;
+                clientProjects = allProjects || [];
+                if (clientProjects.length === 0) clientProjects = [singleClient];
+                clientData = singleClient;
+                
+                const projectIds = clientProjects.map(p => p.id);
+                let allPaymentsRaw = [];
+                if (projectIds.length > 0) {
+                    const { data: paymentsData, error: payError } = await supabaseClient
+                        .from('payments').select('*').in('client_id', projectIds);
+                    if (!payError) allPaymentsRaw = paymentsData || [];
+                }
+                
+                const projectNameMap = {};
+                clientProjects.forEach(p => { projectNameMap[p.id] = p.project_name; });
+                allPayments = allPaymentsRaw.map(payment => ({
+                    ...payment, project_name: projectNameMap[payment.client_id] || 'Unknown Project'
+                }));
+                
+                for (let p of clientProjects) {
+                    const paymentsForProject = allPayments.filter(pay => pay.client_id === p.id);
+                    p.paidAmount = paymentsForProject.reduce((sum, pay) => sum + (pay.amount || 0), 0);
+                    p.pendingAmount = (p.quotation_amount || 0) - p.paidAmount;
+                }
+                
+                const { data: reqs, error: reqError } = await supabaseClient
+                    .from('project_requirements').select('*').eq('client_id', clientData.id).order('created_at', { ascending: false });
+                if (!reqError) allRequirements = reqs || [];
+                
+                let sel = document.getElementById('projectFilterSelect');
+                if (sel) {
+                    sel.innerHTML = '<option value="">-- Select a Project --</option>';
+                    clientProjects.forEach(p => {
+                        sel.innerHTML += `<option value="${p.id}">${escapeHtml(p.project_name)}</option>`;
+                    });
+                    if (selectedBefore && clientProjects.some(project => project.id == selectedBefore)) {
+                        sel.value = String(selectedBefore);
+                    }
+                }
+                
+                renderOverview();
+                showAutomaticDueWarning();
+                displayAllPayments();
+                if (selectedBefore && clientProjects.some(project => project.id == selectedBefore)) {
+                    displaySelectedProject(selectedBefore);
+                }
+                await setupRealtimeProjectUpdates();
+                
+                if (!isAdmin) {
+                    await loadEnquiries();
+                    renderChatMessages();
+                    await setupRealtimeChat();
+                }
+                showToast('Data loaded successfully!', 'success');
+            } catch (err) {
+                console.error('Error loading data:', err);
+                showToast('Error loading data: ' + err.message, 'error');
+                renderOverview();
+                displayAllPayments();
+            }
+        }
+
+        function renderOverview() {
+            let totalQ = 0, totalP = 0;
+            if(clientProjects && clientProjects.length > 0) {
+                clientProjects.forEach(p => { totalQ += p.quotation_amount || 0; totalP += p.paidAmount || 0; });
+            }
+            document.getElementById('statProjects').innerText = clientProjects ? clientProjects.length : 0;
+            document.getElementById('statQuotation').innerText = formatCurrency(totalQ);
+            document.getElementById('statPaid').innerText = formatCurrency(totalP);
+            document.getElementById('statPending').innerText = formatCurrency(totalQ - totalP);
+            const reminderAlert = document.getElementById('paymentReminderAlert');
+            if (reminderAlert) reminderAlert.innerHTML = buildPaymentAlert();
+            if(clientData) {
+                document.getElementById('clientName').innerText = escapeHtml(clientData.client_name || '-');
+                document.getElementById('clientMobile').innerText = escapeHtml(clientData.mobile || '-');
+                document.getElementById('clientSince').innerText = formatDate(clientData.created_at);
+            }
+            const profileCard = document.getElementById('profileCard');
+            if(profileCard && clientData) {
+                profileCard.innerHTML = `<div class="info-grid" style="grid-template-columns: repeat(2, 1fr);">
+                    <div class="info-item"><span class="info-label">Name</span><span class="info-value">${escapeHtml(clientData.client_name || '-')}</span></div>
+                    <div class="info-item"><span class="info-label">Mobile</span><span class="info-value">${escapeHtml(clientData.mobile || '-')}</span></div>
+                    <div class="info-item"><span class="info-label">Email</span><span class="info-value">${escapeHtml(clientData.email || '-')}</span></div>
+                    <div class="info-item"><span class="info-label">Home Address</span><span class="info-value">${escapeHtml(clientData.address || '-')}</span></div>
+                    <div class="info-item"><span class="info-label">Total Projects</span><span class="info-value">${clientProjects ? clientProjects.length : 0}</span></div>
+                    <div class="info-item"><span class="info-label">Total Investment</span><span class="info-value">${formatCurrency(totalQ)}</span></div>
+                </div>`;
+            }
+        }
+
+        function displaySelectedProject(pid) {
+            let cont = document.getElementById('selectedProjectContainer');
+            let btnC = document.getElementById('topButtonContainer');
+            if(!pid || pid === ''){ 
+                if(cont) cont.innerHTML = '<div class="card"><div class="empty-state">Select a project to view requirements</div></div>'; 
+                if(btnC && isAdmin) btnC.style.display = 'none'; 
+                currentSelectedProjectId = null; 
+                return; 
+            }
+            currentSelectedProjectId = parseInt(pid);
+            if(btnC) btnC.style.display = isAdmin ? 'block' : 'none';
+            let p = clientProjects.find(x => x.id == pid); 
+            if(!p) return;
+            const dueStatus = getProjectDueStatus(p);
+            const shouldWarnDue = !isAdmin && ['overdue', 'today', 'soon'].includes(dueStatus.level);
+            const dueAlertClass = dueStatus.level === 'overdue' ? 'overdue' : 'due-today';
+            const dueAlertTitle = dueStatus.level === 'overdue' ? 'This project payment is overdue' : `This project payment is ${dueStatus.label.toLowerCase()}`;
+            let reqs = allRequirements.filter(r => r.project_id == p.id);
+            let html = `<div class="card"><div class="card-title"><i class="fas fa-project-diagram"></i> ${escapeHtml(p.project_name)}</div>
+                ${shouldWarnDue ? `<div class="payment-alert ${dueAlertClass}"><div class="payment-alert-title"><i class="fas fa-triangle-exclamation"></i> ${dueAlertTitle}</div><div class="payment-alert-text">Please complete the pending payment for this project.</div></div>` : ''}
+                <div class="info-grid" style="grid-template-columns: repeat(4, 1fr);">
+                    <div class="info-item"><span class="info-label">Quotation</span><span class="info-value">${formatCurrency(p.quotation_amount)}</span></div>
+                    <div class="info-item"><span class="info-label">Paid</span><span class="info-value amount-paid">${formatCurrency(p.paidAmount)}</span></div>
+                    <div class="info-item"><span class="info-label">Pending</span><span class="info-value amount-pending">${formatCurrency(p.pendingAmount)}</span></div>
+                    <div class="info-item"><span class="info-label">Due Date</span><span class="info-value">${p.due_date ? formatDate(p.due_date) : '-'}</span></div>
+                </div></div>
+                <div class="card"><div class="card-title"><i class="fas fa-list-check"></i> Requirements (${reqs.length})</div>
+                <table class="data-table"><thead><tr><th>Title</th><th>Priority</th><th>Description</th><th>Attachments</th><th>Date</th></tr></thead><tbody>`;
+            if(reqs.length === 0) {
+                html += `<tr><td colspan="5" style="text-align:center; padding:2rem; color:#64748b;">No requirements added yet</td></tr>`;
+            } else {
+                reqs.forEach(r => { 
+                    let priorityClass = r.priority === 'urgent' ? 'status-urgent' : (r.priority === 'high' ? 'status-high' : 'status-progress');
+                    let attachments = [];
+                    if(r.attachments) {
+                        if(typeof r.attachments === 'object') attachments = r.attachments;
+                        else if(typeof r.attachments === 'string') { 
+                            try { attachments = JSON.parse(r.attachments); } catch(e) { attachments = []; } 
+                        }
+                    }
+                    let attachmentHtml = '';
+                    if(attachments && attachments.length > 0) {
+                        attachments.forEach((att) => { 
+                            attachmentHtml += `<span class="attachment-link" onclick="previewFile('${att.url}', '${att.name}')"><i class="fas fa-paperclip"></i> ${escapeHtml(att.name.substring(0,20))}</span>`; 
+                        });
+                    } else { attachmentHtml = '<span style="color:#64748b;">—</span>'; }
+                    html += `<tr><td><strong>${escapeHtml(r.title)}</strong></td>
+                        <td><span class="status-badge ${priorityClass}">${escapeHtml(r.priority || 'normal')}</span></td>
+                        <td>${escapeHtml((r.description || '').substring(0,100))}${(r.description || '').length > 100 ? '...' : ''}</td>
+                        <td>${attachmentHtml}</td>
+                        <td>${formatDate(r.created_at)}</td></tr>`;
+                });
+            }
+            html += `</tbody></table></div>`;
+            if(cont) cont.innerHTML = html;
+        }
+
+        function displayAllPayments() {
+            const paymentsList = document.getElementById('paymentsList');
+            if(!paymentsList) return;
+            let html = buildPaymentAlert();
+            if(!allPayments || allPayments.length === 0) { paymentsList.innerHTML = html + '<div class="empty-state">No payments found</div>'; return; }
+            html += '<table class="data-table"><thead><tr><th>Date</th><th>Project</th><th>Amount</th><th>Notes</th></tr></thead><tbody>';
+            const sortedPayments = [...allPayments].sort((a,b) => new Date(b.payment_date) - new Date(a.payment_date));
+            sortedPayments.forEach(p => {
+                html += `<tr><td>${formatDate(p.payment_date)}</td><td><strong>${escapeHtml(p.project_name)}</strong></td><td class="amount-paid">${formatCurrency(p.amount)}</td><td>${escapeHtml(p.notes || '-')}</td></tr>`;
+            });
+            html += '</tbody></table>'; 
+            paymentsList.innerHTML = html;
+        }
+
+        async function uploadFile(file, requirementId) {
+            const fileExt = file.name.split('.').pop();
+            const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+            const filePath = `requirements/${clientData.id}/${requirementId}/${fileName}`;
+            const { error } = await supabaseClient.storage.from('requirement_attachments').upload(filePath, file);
+            if (error) throw error;
+            const { data: urlData } = supabaseClient.storage.from('requirement_attachments').getPublicUrl(filePath);
+            return { name: file.name, url: urlData.publicUrl, size: file.size, type: file.type };
+        }
+
+        // Event listeners (same as original)
+        document.getElementById('submitReqBtn')?.addEventListener('click', async () => { 
+            if(!isAdmin) { showToast('Only admin can add requirements', 'error'); return; }
+            let pid = document.getElementById('reqProjectId').value, title = document.getElementById('reqTitle').value.trim(), desc = document.getElementById('reqDescription').value.trim(), pri = document.getElementById('reqPriority').value; 
+            if(!title || !desc){ showToast('Please fill all fields','error'); return; } 
+            let project = clientProjects.find(p => p.id == pid);
+            if(!project) { showToast('Project not found','error'); return; }
+            showToast('Submitting requirement...', 'info');
+            try {
+                const { data: reqData, error: reqError } = await supabaseClient.from('project_requirements').insert([{
+                    client_id: clientData.id, project_id: parseInt(pid), project_name: project.project_name,
+                    title: title, description: desc, priority: pri, status: 'pending',
+                    created_at: new Date().toISOString(), attachments: []
+                }]).select();
+                if (reqError) throw reqError;
+                const requirementId = reqData[0].id;
+                let attachments = [];
+                for (const file of selectedFiles) {
+                    try { attachments.push(await uploadFile(file, requirementId)); } catch(uploadError) { showToast(`Failed to upload ${file.name}: ${uploadError.message}`, 'error'); }
+                }
+                if (attachments.length > 0) {
+                    await supabaseClient.from('project_requirements').update({ attachments: attachments }).eq('id', requirementId);
+                }
+                showToast(`Requirement submitted with ${attachments.length} attachment(s)!`, 'success'); 
+                document.getElementById('requirementModal').style.display = 'none'; 
+                document.getElementById('reqTitle').value = ''; document.getElementById('reqDescription').value = '';
+                selectedFiles = []; renderFileList();
+                const { data: reqs } = await supabaseClient.from('project_requirements').select('*').eq('client_id', clientData.id).order('created_at', { ascending: false });
+                allRequirements = reqs || [];
+                if(document.getElementById('projectFilterSelect').value) displaySelectedProject(currentSelectedProjectId); 
+            } catch(e) { showToast('Error submitting requirement: ' + e.message, 'error'); }
+        });
+        
+        document.getElementById('addFileBtn')?.addEventListener('click', () => { 
+            if(!isAdmin) { showToast('Only admin can add files', 'error'); return; }
+            document.getElementById('fileInput').click(); 
+        });
+        document.getElementById('fileInput')?.addEventListener('change', (e) => {
+            if(!isAdmin) return;
+            const files = Array.from(e.target.files);
+            files.forEach(file => {
+                if (file.size > 5 * 1024 * 1024) { showToast(`${file.name} is too large (max 5MB)`, 'error'); return; }
+                selectedFiles.push(file);
+                renderFileList();
+            });
+            e.target.value = '';
+        });
+        
+        function renderFileList() {
+            const container = document.getElementById('fileList');
+            if (!container) return;
+            if (selectedFiles.length === 0) { container.innerHTML = '<div style="color:#64748b; text-align:center; padding:0.5rem;">No files selected</div>'; return; }
+            container.innerHTML = selectedFiles.map((file, idx) => `<div class="file-item"><span onclick="previewLocalFile(${idx})"><i class="fas fa-eye"></i> ${escapeHtml(file.name)} (${(file.size/1024).toFixed(1)} KB)</span><button class="remove-file" onclick="removeFile(${idx})"><i class="fas fa-trash"></i></button></div>`).join('');
+        }
+        
+        window.removeFile = (idx) => { selectedFiles.splice(idx, 1); renderFileList(); };
+        window.previewLocalFile = (idx) => { const file = selectedFiles[idx]; previewFile(URL.createObjectURL(file), file.name); };
+        window.previewFile = previewFile;
+        
+        document.getElementById('closeReqModal')?.addEventListener('click', () => { document.getElementById('requirementModal').style.display = 'none'; selectedFiles = []; renderFileList(); });
+        document.getElementById('cancelReqBtn')?.addEventListener('click', () => { document.getElementById('requirementModal').style.display = 'none'; selectedFiles = []; renderFileList(); });
+        document.getElementById('sendBtn')?.addEventListener('click', sendMessage);
+        document.getElementById('closeFilePreviewBtn')?.addEventListener('click', () => { document.getElementById('filePreviewModal').style.display = 'none'; });
+        document.getElementById('downloadFileBtn')?.addEventListener('click', downloadFile);
+        
+        // Edit profile - only for client (non-admin)
+        document.getElementById('editProfileBtn')?.addEventListener('click', () => { 
+            if(isAdmin) { showToast('Admin cannot edit client profiles', 'error'); return; }
+            if(clientData) { 
+                document.getElementById('editClientName').value = clientData.client_name || ''; 
+                document.getElementById('editClientMobile').value = clientData.mobile || ''; 
+                document.getElementById('editClientEmail').value = clientData.email || ''; 
+                document.getElementById('editClientAddress').value = clientData.address || ''; 
+                document.getElementById('editProfileModal').style.display = 'flex'; 
+            } 
+        });
+        document.getElementById('closeEditProfileModal')?.addEventListener('click', () => { document.getElementById('editProfileModal').style.display = 'none'; });
+        document.getElementById('cancelEditProfileBtn')?.addEventListener('click', () => { document.getElementById('editProfileModal').style.display = 'none'; });
+        document.getElementById('saveProfileBtn')?.addEventListener('click', updateClientProfile);
+        document.getElementById('projectFilterSelect')?.addEventListener('change', e => displaySelectedProject(e.target.value));
+        document.getElementById('topAddReqBtn')?.addEventListener('click', () => { 
+            if(!isAdmin) { showToast('Only admin can add requirements', 'error'); return; }
+            if(!currentSelectedProjectId){ showToast('Please select a project first','error'); return; } 
+            let p = clientProjects.find(x => x.id == currentSelectedProjectId); 
+            if(p) { document.getElementById('reqProjectId').value = p.id; document.getElementById('reqProjectName').value = p.project_name; document.getElementById('requirementModal').style.display = 'flex'; selectedFiles = []; renderFileList(); }
+        });
+
+        function initTabs() {
+            let navs = document.querySelectorAll('.nav-item');
+            navs.forEach(item => { 
+                item.addEventListener('click', () => { 
+                    let tab = item.dataset.tab; 
+                    if(isAdmin && (tab === 'chat')) return; 
+                    navs.forEach(n => n.classList.remove('active')); item.classList.add('active'); 
+                    document.querySelectorAll('.tab-content').forEach(t => { t.style.display = 'none'; }); 
+                    let tabEl = document.getElementById(`${tab}Tab`);
+                    if(tabEl) tabEl.style.display = 'block'; 
+                    if(tab === 'chat') markSupportChatSeen();
+                    let titles = { overview: 'Dashboard', projects: 'Projects', payments: 'Payments', chat: 'Support', profile: 'My Profile' }; 
+                    document.getElementById('pageTitle').innerText = titles[tab] || 'Dashboard'; 
+                }); 
+            }); 
+            const defaultTab = document.querySelector('.nav-item[data-tab="overview"]');
+            if(defaultTab) defaultTab.classList.add('active');
+            document.getElementById('overviewTab').style.display = 'block';
+        }
+
+        function logout() { 
+            if(realtimeChannel) supabaseClient.removeChannel(realtimeChannel);
+            if(projectRealtimeChannel) supabaseClient.removeChannel(projectRealtimeChannel);
+            localStorage.removeItem('currentClient'); sessionStorage.removeItem('currentClient'); 
+            window.location.href = 'userlogin.html';
+        }
+        
+        async function init() { 
+            let clientId = await checkAccess(); 
+            if(clientId !== null && clientId !== undefined){ 
+                applyRoleUI(); 
+                initTabs(); 
+                await loadData(clientId); 
+            } 
+        }
+        
+        init();
+    </script>
+</body>
+</html>

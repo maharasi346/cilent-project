@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>FinTrack Pro | Client Manager</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            min-height: 100vh; 
+            background: #f8fafc;
+            color: #0f172a;
+        }
+        
+        /* LIGHT THEME ONLY — High contrast, fully visible */
+        :root {
+            --bg-primary: #f1f5f9;
+            --bg-secondary: #ffffff;
+            --text-primary: #0f172a;
+            --text-secondary: #334155;
+            --text-muted: #475569;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --input-bg: #ffffff;
+            --sidebar-bg: #ffffff;
+            --gradient-start: #2563eb;
+            --gradient-end: #7c3aed;
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+        
+        body {
+            background: var(--bg-primary);
+            color: var(--text-primary);
+        }
+        
+        /* Sidebar */
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 280px;
+            height: 100vh;
+            background: var(--sidebar-bg);
+            box-shadow: var(--shadow-md);
+            border-right: 1px solid var(--border-color);
+            z-index: 200;
+            transition: all 0.3s ease;
+            transform: translateX(0);
+        }
+        .sidebar.closed { transform: translateX(-280px); }
+        .sidebar-header { padding: 1.5rem; border-bottom: 1px solid var(--border-color); text-align: center; }
+        .sidebar-header .logo-icon { font-size: 2rem; background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .sidebar-nav { padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+        .sidebar-nav a { text-decoration: none; color: var(--text-secondary); font-weight: 600; padding: 0.75rem 1rem; border-radius: 1rem; transition: all 0.3s; display: flex; align-items: center; gap: 0.75rem; }
+        .sidebar-nav a i { width: 24px; }
+        .sidebar-nav a.active { background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end)); color: white; box-shadow: 0 4px 15px rgba(37,99,235,0.25); }
+        .sidebar-nav a:hover:not(.active) { background: #eef2ff; transform: translateX(5px); color: var(--gradient-start); }
+        
+        .sidebar-toggle {
+            position: fixed;
+            top: 1rem;
+            left: 1rem;
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: 0.75rem;
+            padding: 0.75rem;
+            cursor: pointer;
+            z-index: 210;
+            color: var(--text-primary);
+            box-shadow: var(--shadow-sm);
+        }
+        .main-content { margin-left: 280px; transition: all 0.3s ease; min-height: 100vh; }
+        .main-content.expanded { margin-left: 0; }
+        
+        /* Top Bar */
+        .top-bar {
+            background: var(--bg-secondary);
+            backdrop-filter: none;
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            padding: 0.75rem 2rem;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 1rem;
+            box-shadow: var(--shadow-sm);
+        }
+        .profile-container { position: relative; }
+        .profile-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            background: #f1f5f9;
+            border: 1px solid var(--border-color);
+            border-radius: 2rem;
+            padding: 0.4rem 1rem;
+            cursor: pointer;
+        }
+        .profile-avatar {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+        }
+        .profile-dropdown {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            margin-top: 0.5rem;
+            background: var(--bg-secondary);
+            backdrop-filter: none;
+            border: 1px solid var(--border-color);
+            border-radius: 1rem;
+            width: 200px;
+            display: none;
+            z-index: 1000;
+            box-shadow: var(--shadow-md);
+        }
+        .profile-dropdown.show { display: block; }
+        .profile-menu-item { padding: 0.75rem 1rem; display: flex; align-items: center; gap: 0.75rem; cursor: pointer; color: var(--text-secondary); }
+        .profile-menu-item:hover { background: #f1f5f9; }
+        .profile-menu-item.logout { color: #dc2626; }
+        
+        /* Container */
+        .container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+        .header-section { margin-bottom: 2rem; }
+        .header-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: #e0e7ff;
+            padding: 0.4rem 1rem;
+            border-radius: 2rem;
+            font-size: 0.75rem;
+            color: var(--gradient-start);
+            margin-bottom: 1rem;
+        }
+        .header-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .header-title h1 {
+            font-size: 2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #0f172a, var(--gradient-end));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .header-title p { font-size: 0.9rem; color: var(--text-muted); margin-top: 0.5rem; }
+        
+        /* Search Bar */
+        .search-bar { position: relative; max-width: 350px; margin: 1.5rem 0; }
+        .search-bar i { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+        .search-bar input {
+            width: 100%;
+            padding: 0.8rem 1rem 0.8rem 2.8rem;
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 1rem;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+        }
+        .search-bar input:focus { outline: none; border-color: var(--gradient-start); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+        
+        /* Table */
+        .clients-table {
+            background: var(--card-bg);
+            border-radius: 1.5rem;
+            border: 1px solid var(--border-color);
+            overflow-x: auto;
+            box-shadow: var(--shadow-sm);
+        }
+        table {
+            width: 100%;
+            min-width: 760px;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+        th:nth-child(1), td:nth-child(1) { width: 18%; }
+        th:nth-child(2), td:nth-child(2) { width: 20%; }
+        th:nth-child(3), td:nth-child(3) { width: 22%; }
+        th:nth-child(4), td:nth-child(4) { width: 40%; }
+        th {
+            text-align: left;
+            padding: 1rem 1.2rem;
+            background: #f8fafc;
+            color: var(--text-muted);
+            font-weight: 600;
+            font-size: 0.8rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+        td {
+            padding: 1rem 1.2rem;
+            color: var(--text-secondary);
+            vertical-align: middle;
+            font-size: 0.85rem;
+            line-height: 1.35;
+        }
+        tbody tr {
+            border-bottom: 1px solid var(--border-color);
+            transition: background 0.2s;
+        }
+        tbody tr:hover {
+            background: #fefce8;
+        }
+        tbody tr:last-child {
+            border-bottom: none;
+        }
+        
+        .client-name {
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        .status-badge-completed {
+            background: #d1fae5;
+            color: #059669;
+            padding: 0.2rem 0.5rem;
+            border-radius: 1rem;
+            font-size: 0.6rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.2rem;
+        }
+        .pending-warning {
+            font-size: 0.65rem;
+            color: #d97706;
+            margin-top: 0.2rem;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+        .overdue-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            margin-top: 0.25rem;
+            background: #fee2e2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            border-radius: 999px;
+            padding: 0.18rem 0.5rem;
+            font-size: 0.62rem;
+            font-weight: 800;
+        }
+        
+        /* Action Buttons */
+        .action-btns {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .btn-view, .btn-edit, .btn-credential, .btn-delete, .btn-complete {
+            border: none;
+            min-height: 2rem;
+            padding: 0.45rem 0.9rem;
+            border-radius: 0.6rem;
+            font-size: 0.7rem;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            white-space: nowrap;
+        }
+        .btn-view { background: linear-gradient(135deg, #10b981, #059669); color: white; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .btn-edit { background: #dbeafe; color: #1d4ed8; border: 1px solid #bfdbfe; }
+        .btn-edit:hover { background: #bfdbfe; transform: scale(0.96); }
+        .btn-credential { background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd; }
+        .btn-credential:hover { background: #ddd6fe; transform: scale(0.96); }
+        .btn-delete { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+        .btn-delete:hover:not(.disabled) { background: #fecaca; transform: scale(0.96); }
+        .btn-delete.disabled { opacity: 0.6; cursor: not-allowed; background: #f1f5f9; color: #94a3b8; border-color: #e2e8f0; }
+        .btn-complete { background: #d1fae5; color: #059669; border: 1px solid #a7f3d0; }
+        .btn-complete:hover { background: #a7f3d0; transform: scale(0.95); }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            color: white;
+            border: none;
+            padding: 0.7rem 1.5rem;
+            border-radius: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+            box-shadow: var(--shadow-sm);
+        }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+        .btn-secondary {
+            background: #f1f5f9;
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+            padding: 0.6rem 1rem;
+            border-radius: 0.7rem;
+            cursor: pointer;
+            flex: 1;
+            font-size: 0.8rem;
+        }
+        .btn-save {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            color: white;
+            border: none;
+            padding: 0.6rem 1rem;
+            border-radius: 0.7rem;
+            cursor: pointer;
+            flex: 1;
+            font-size: 0.8rem;
+        }
+        
+        /* Pagination */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-top: 1.5rem;
+            flex-wrap: wrap;
+        }
+        .pagination button {
+            background: white;
+            border: 1px solid var(--border-color);
+            padding: 0.4rem 0.8rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            color: var(--text-secondary);
+            transition: all 0.2s;
+        }
+        .pagination button.active {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            color: white;
+            border: none;
+        }
+        .pagination button:hover:not(.active) { background: #eef2ff; border-color: var(--gradient-start); }
+        
+        /* Modals */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background: white;
+            border-radius: 1.5rem;
+            max-width: 550px;
+            width: 90%;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .credential-modal-content { max-width: 450px !important; text-align: center; }
+        .modal-header {
+            padding: 1.2rem 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-header h3 { font-size: 1.2rem; color: #0f172a; }
+        .close-modal {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #64748b;
+        }
+        .modal-body { padding: 1.5rem; }
+        .modal-footer { padding: 1rem 1.5rem 1.5rem; display: flex; gap: 0.75rem; }
+        
+        .form-group { margin-bottom: 1rem; }
+        .form-group label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 0.3rem;
+        }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 0.7rem 0.9rem;
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 0.7rem;
+            color: var(--text-primary);
+            font-size: 0.85rem;
+            font-family: inherit;
+        }
+        .form-group textarea {
+            resize: vertical;
+            min-height: 70px;
+        }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: var(--gradient-start);
+            box-shadow: 0 0 0 2px #bfdbfe;
+        }
+        .radio-group {
+            display: flex;
+            gap: 1.5rem;
+            margin-bottom: 1rem;
+            padding-bottom: 0.8rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .radio-group label {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+        .existing-client-section { display: none; margin-bottom: 1rem; }
+        .existing-client-section.visible { display: block; }
+        .edit-project-dates {
+            border-top: 1px solid var(--border-color);
+            margin-top: 1rem;
+            padding-top: 1rem;
+        }
+        .edit-project-dates h4 {
+            color: #0f172a;
+            font-size: 0.9rem;
+            margin-bottom: 0.75rem;
+        }
+        .edit-project-date-row {
+            display: grid;
+            grid-template-columns: 1fr 170px;
+            gap: 0.75rem;
+            align-items: center;
+            margin-bottom: 0.75rem;
+        }
+        .edit-project-name {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #334155;
+            overflow-wrap: anywhere;
+        }
+        
+        .credential-icon { font-size: 3rem; color: #7c3aed; margin-bottom: 1rem; }
+        .credential-display {
+            background: #f8fafc;
+            border-radius: 1rem;
+            padding: 1.5rem;
+            margin: 1rem 0;
+            border: 1px solid var(--border-color);
+        }
+        .credential-field { margin-bottom: 1rem; }
+        .credential-field label { font-size: 0.7rem; color: #475569; display: block; margin-bottom: 0.3rem; font-weight: 600; }
+        .credential-value { display: flex; justify-content: space-between; align-items: center; background: white; padding: 0.5rem 0.8rem; border-radius: 0.6rem; font-family: monospace; border: 1px solid #e2e8f0; color: #0f172a; }
+        .copy-cred-btn { background: #e0e7ff; border: none; padding: 0.2rem 0.7rem; border-radius: 0.4rem; cursor: pointer; font-size: 0.7rem; color: #2563eb; font-weight: 600; }
+        .copy-cred-btn:hover { background: #c7d2fe; }
+        
+        .toast-queue-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-width: 340px;
+        }
+        .toast {
+            background: #059669;
+            color: white;
+            padding: 0.7rem 1rem;
+            border-radius: 0.7rem;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+            animation: slideIn 0.25s ease forwards;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .toast.error { background: #dc2626; }
+        .toast.credential { background: #7c3aed; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        
+        @media (max-width: 768px) {
+            .container { padding: 1rem; }
+            .main-content { margin-left: 0; }
+            .sidebar { transform: translateX(-280px); }
+            .action-btns { flex-direction: column; }
+            .btn-view, .btn-edit, .btn-credential, .btn-delete { justify-content: center; }
+            .edit-project-date-row { grid-template-columns: 1fr; }
+            .modal-content { max-width: 95%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <i class="fas fa-chart-line logo-icon"></i>
+            <span style="margin-left:8px; font-weight:700;">FinTrack Pro</span>
+        </div>
+        <div class="sidebar-nav">
+            <a href="Dashboard.html"><i class="fas fa-tachometer-alt"></i><span>Dashboard</span></a>
+            <a href="Clients.html" class="active"><i class="fas fa-users"></i><span>Clients</span></a>
+            <a href="Payments.html"><i class="fas fa-credit-card"></i><span>Payments</span></a>
+            <a href="report.html"><i class="fas fa-file-invoice"></i><span>Reports</span></a>
+        </div>
+    </div>
+    <button class="sidebar-toggle" id="sidebarToggle"><i class="fas fa-bars"></i></button>
+    <div class="main-content" id="mainContent">
+        <div class="top-bar">
+            <div class="profile-container">
+                <div class="profile-btn" id="profileBtn">
+                    <div class="profile-avatar" id="profileAvatar">A</div>
+                    <span class="profile-name" id="profileName">Admin</span>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+                <div class="profile-dropdown" id="profileDropdown">
+                    <div class="profile-menu-item logout" id="logoutBtn"><i class="fas fa-sign-out-alt"></i><span>Logout</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="container">
+            <div class="header-section">
+                <div class="header-badge"><i class="fas fa-database"></i> SUPABASE • SECURE CREDENTIALS</div>
+                <div class="header-title">
+                    <div><h1>Clients & Credentials</h1><p>Manage projects, payments & track progress</p></div>
+                    <button class="btn-primary" id="openAddModal"><i class="fas fa-plus"></i> Add Project</button>
+                </div>
+            </div>
+            <div class="search-bar"><i class="fas fa-search"></i><input type="text" id="searchInput" placeholder="Search by name or phone..."></div>
+            <div class="clients-table"><table id="clientsTable"><thead><tr><th>Client</th><th>Phone</th><th>Projects / Pending</th><th>Actions</th></tr></thead><tbody id="clientsTableBody"><tr><td colspan="4" style="text-align:center; padding:2rem;"><i class="fas fa-spinner fa-spin"></i> Loading......</td></tr></tbody></table></div>
+            <div class="pagination" id="pagination"></div>
+        </div>
+    </div>
+
+    <!-- Add Project Modal with Email & Address fields (NO alternative phone) -->
+    <div id="clientModal" class="modal"><div class="modal-content"><div class="modal-header"><h3><i class="fas fa-plus-circle"></i> Add New Project</h3><button class="close-modal" id="closeModal">&times;</button></div>
+    <form id="clientForm"><div class="modal-body"><div class="radio-group"><label><input type="radio" name="clientType" value="new" checked> New Client</label><label><input type="radio" name="clientType" value="existing"> Existing Client</label></div>
+    <div id="newClientFields">
+        <div class="form-group"><label>Client Name *</label><input type="text" id="clientName" placeholder="Full name"></div>
+        <div class="form-group"><label>Phone (10 digit) *</label><input type="tel" id="mobileNumber" placeholder="9876543210"></div>
+        <div class="form-group"><label>Email Address</label><input type="email" id="clientEmail" placeholder="client@example.com"></div>
+        <div class="form-group"><label>Home Address</label><textarea id="clientAddress" rows="2" placeholder="Street, City, PIN code..."></textarea></div>
+    </div>
+    <div id="existingClientFields" class="existing-client-section"><div class="form-group"><label>Select Client</label><select id="existingClientSelect"><option value="">Choose...</option></select></div></div>
+    <div class="form-group"><label>Project Name *</label><input type="text" id="projectName" placeholder="Project title"></div>
+    <div class="form-group"><label>Quotation (₹) *</label><input type="number" id="quotationAmount" placeholder="Amount" step="0.01"></div>
+    <div class="form-group"><label>Start Date *</label><input type="date" id="projectDate"></div>
+    <div class="form-group"><label>Due Date</label><input type="date" id="dueDate"></div>
+    <div class="credential-hint" style="font-size:0.7rem; color:#7c3aed; margin-top:0.5rem;"><i class="fas fa-key"></i> New clients get auto-generated credentials (email/address saved for reference)</div></div>
+    <div class="modal-footer"><button type="button" class="btn-secondary" id="cancelModal">Cancel</button><button type="submit" class="btn-save">Create Project</button></div></form></div></div>
+
+    <!-- Credentials Modal -->
+    <div id="credentialsModal" class="modal"><div class="modal-content credential-modal-content"><div class="modal-header"><h3><i class="fas fa-key"></i> Client Credentials</h3><button class="close-modal" id="closeCredModal">&times;</button></div><div class="modal-body"><div class="credential-icon"><i class="fas fa-user-lock"></i></div><h4 id="credClientName" style="text-align:center;">Client Name</h4><div class="credential-display"><div class="credential-field"><label>Username</label><div class="credential-value"><span id="credUsername">-</span><button class="copy-cred-btn" onclick="copyCredential('username')">Copy</button></div></div><div class="credential-field"><label>Password</label><div class="credential-value"><span id="credPassword">-</span><button class="copy-cred-btn" onclick="copyCredential('password')">Copy</button></div></div></div></div><div class="modal-footer"><button class="btn-secondary" id="closeCredModalFooter">Close</button></div></div></div>
+
+    <!-- Edit Client Modal -->
+    <div id="editClientModal" class="modal"><div class="modal-content"><div class="modal-header"><h3><i class="fas fa-user-edit"></i> Edit Client</h3><button class="close-modal" id="closeEditModal">&times;</button></div>
+    <form id="editClientForm"><div class="modal-body">
+        <div class="form-group"><label>Client Name *</label><input type="text" id="editClientName" placeholder="Full name"></div>
+        <div class="form-group"><label>Phone (10 digit) *</label><input type="tel" id="editMobileNumber" placeholder="9876543210"></div>
+        <div class="form-group"><label>Email Address</label><input type="email" id="editClientEmail" placeholder="client@example.com"></div>
+        <div class="form-group"><label>Home Address</label><textarea id="editClientAddress" rows="2" placeholder="Street, City, PIN code..."></textarea></div>
+        <div class="edit-project-dates"><h4><i class="fas fa-calendar-alt"></i> Project Due Dates</h4><div id="editProjectDueDates"></div></div>
+        <div class="credential-hint" style="font-size:0.7rem; color:#475569; margin-top:0.5rem;"><i class="fas fa-info-circle"></i> Client details update in all projects. Due dates update project-wise.</div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn-secondary" id="cancelEditModal">Cancel</button><button type="submit" class="btn-save">Save Changes</button></div></form></div></div>
+    <div id="toastQueueContainer" class="toast-queue-container"></div>
+
+    <script>
+        const supabaseUrl = 'https://qgxuifytedouxhigfxfw.supabase.co';
+        const supabaseKey = 'sb_publishable_RUIm4K2_ERU0DSht6rmZQQ_pXCRglp-';
+        const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+        let currentUser = null, allProjects = [], clientCredentialsStore = new Map();
+        let currentPage = 1, itemsPerPage = 8, currentSearchTerm = '';
+        let toastQueue = [], isShowingToast = false;
+        let currentCredentialData = null;
+        let editingClientOriginal = null;
+
+        function showToast(message, type = 'success') { toastQueue.push({ message, type }); processToastQueue(); }
+        function processToastQueue() { if (isShowingToast || toastQueue.length === 0) return; isShowingToast = true; const { message, type } = toastQueue.shift(); const container = document.getElementById('toastQueueContainer'); const toastEl = document.createElement('div'); toastEl.className = `toast ${type === 'error' ? 'error' : (type === 'credential' ? 'credential' : '')}`; let icon = type === 'error' ? 'fa-exclamation-circle' : (type === 'credential' ? 'fa-key' : 'fa-check-circle'); toastEl.innerHTML = `<i class="fas ${icon}"></i> <span>${message}</span>`; container.appendChild(toastEl); setTimeout(() => { toastEl.style.opacity = '0'; setTimeout(() => { toastEl.remove(); isShowingToast = false; processToastQueue(); }, 300); }, 2700); }
+        function showConfirmDialog(message, confirmText = 'Delete') {
+            return new Promise(resolve => {
+                const overlay = document.createElement('div');
+                overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:3000;display:flex;align-items:center;justify-content:center;padding:1rem;';
+                const dialog = document.createElement('div');
+                dialog.style.cssText = 'width:min(420px,100%);background:#fff;border-radius:1rem;box-shadow:0 20px 45px rgba(15,23,42,0.22);padding:1.25rem;border:1px solid #e2e8f0;';
+                const title = document.createElement('h3');
+                title.textContent = 'Confirm delete';
+                title.style.cssText = 'font-size:1.05rem;margin-bottom:0.65rem;color:#0f172a;';
+                const text = document.createElement('p');
+                text.textContent = message;
+                text.style.cssText = 'white-space:pre-line;color:#334155;font-size:0.88rem;line-height:1.45;margin-bottom:1rem;';
+                const actions = document.createElement('div');
+                actions.style.cssText = 'display:flex;gap:0.75rem;justify-content:flex-end;';
+                const cancelBtn = document.createElement('button');
+                cancelBtn.textContent = 'Cancel';
+                cancelBtn.style.cssText = 'border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:0.65rem;padding:0.65rem 1rem;cursor:pointer;font-weight:700;';
+                const okBtn = document.createElement('button');
+                okBtn.textContent = confirmText;
+                okBtn.style.cssText = 'border:0;background:#dc2626;color:#fff;border-radius:0.65rem;padding:0.65rem 1rem;cursor:pointer;font-weight:700;';
+                const close = value => { overlay.remove(); resolve(value); };
+                cancelBtn.onclick = () => close(false);
+                okBtn.onclick = () => close(true);
+                overlay.onclick = event => { if (event.target === overlay) close(false); };
+                actions.append(cancelBtn, okBtn);
+                dialog.append(title, text, actions);
+                overlay.appendChild(dialog);
+                document.body.appendChild(overlay);
+            });
+        }
+        
+        function checkAuth() { const stored = localStorage.getItem('currentUser') || sessionStorage.getItem('currentUser'); if (!stored) { window.location.href = 'Login.html'; return false; } currentUser = JSON.parse(stored); return true; }
+        
+        async function loadClientCredentials() { try { const { data } = await supabaseClient.from('client_credentials').select('*').eq('admin_id', currentUser.id); if(data) { clientCredentialsStore.clear(); data.forEach(cred => { const key = cred.client_name + '_' + cred.mobile; clientCredentialsStore.set(key, { username: cred.username, password: cred.password }); }); } } catch(e) {} }
+        async function saveClientCredential(clientName, mobile, username, password) { const key = clientName + '_' + mobile; if(clientCredentialsStore.has(key)) return true; try { await supabaseClient.from('client_credentials').insert([{ admin_id: currentUser.id, client_name: clientName, mobile, username, password }]); clientCredentialsStore.set(key, { username, password }); return true; } catch(e) { return false; } }
+        function generateClientCredentials(clientName, mobile) { const shortMobile = mobile.slice(-6); const safeName = clientName.toLowerCase().replace(/[^a-z0-9]/g, '').substring(0,12); const username = safeName + '_' + shortMobile; const password = 'FT@' + Math.random().toString(36).slice(2, 9) + mobile.slice(-4); return { username, password }; }
+        function groupProjectsByClient(projects) { const map = new Map(); for (let p of projects) { const key = p.client_name + '_' + p.mobile; if (!map.has(key)) map.set(key, { clientName: p.client_name, mobile: p.mobile, projects: [] }); map.get(key).projects.push(p); } return Array.from(map.values()); }
+        window.viewCredentials = function(clientName, mobile) { clientName = decodeActionValue(clientName); mobile = decodeActionValue(mobile); const key = clientName + '_' + mobile; const creds = clientCredentialsStore.get(key); if (!creds) { showToast(`No credentials found`, 'error'); return; } currentCredentialData = { clientName, username: creds.username, password: creds.password }; document.getElementById('credClientName').innerText = clientName; document.getElementById('credUsername').innerText = creds.username; document.getElementById('credPassword').innerText = creds.password; document.getElementById('credentialsModal').style.display = 'flex'; };
+        window.copyCredential = function(type) { if (!currentCredentialData) return; navigator.clipboard.writeText(type === 'username' ? currentCredentialData.username : currentCredentialData.password); showToast(`${type} copied!`, 'credential'); };
+        
+        // Updated addProject - NO alt_phone field
+        async function addProject(projectData) {
+            try {
+                const insertObj = {
+                    admin_id: currentUser.id,
+                    client_name: projectData.clientName,
+                    project_name: projectData.projectName,
+                    mobile: projectData.mobile,
+                    quotation_amount: projectData.quotationAmount,
+                    project_date: projectData.projectDate,
+                    due_date: projectData.dueDate || null,
+                    status: 'active'
+                };
+                if (projectData.isNewClient) {
+                    if (projectData.email) insertObj.email = projectData.email;
+                    if (projectData.address) insertObj.address = projectData.address;
+                }
+                let { data, error } = await supabaseClient.from('clients').insert([insertObj]).select().single();
+                if (error && String(error.message || '').toLowerCase().includes('due_date')) {
+                    delete insertObj.due_date;
+                    ({ data, error } = await supabaseClient.from('clients').insert([insertObj]).select().single());
+                    if (!error) showToast('Project saved. Add due_date column in Supabase to enable overdue tracking.', 'error');
+                }
+                if (error) throw error;
+                if (projectData.isNewClient) { 
+                    const key = projectData.clientName + '_' + projectData.mobile;
+                    if (!clientCredentialsStore.has(key)) { 
+                        const creds = generateClientCredentials(projectData.clientName, projectData.mobile);
+                        await saveClientCredential(projectData.clientName, projectData.mobile, creds.username, creds.password);
+                        showToast(`Credentials created for ${projectData.clientName}`, 'credential');
+                    } 
+                }
+                return { data };
+            } catch (err) { 
+                console.error(err);
+                showToast('Error: ' + err.message, 'error'); 
+                return null; 
+            }
+        }
+        
+        async function loadData() { try { await loadClientCredentials(); const { data: projects } = await supabaseClient.from('clients').select('*').eq('admin_id', currentUser.id).order('client_name'); allProjects = projects || []; const { data: allPayments } = await supabaseClient.from('payments').select('*'); const paymentMap = new Map(); if (allPayments) for (let p of allPayments) { if (!paymentMap.has(p.client_id)) paymentMap.set(p.client_id, []); paymentMap.get(p.client_id).push(p); } for (let proj of allProjects) { const pays = paymentMap.get(proj.id) || []; proj.paidAmount = pays.reduce((s, p) => s + (p.amount || 0), 0); proj.pendingAmount = (proj.quotation_amount || 0) - proj.paidAmount; } renderClientsWithPagination(); updateExistingClientSelect(); } catch(err) { showToast('Data load error', 'error'); renderClientsWithPagination(); } }
+        
+        function escapeHtml(str) { if (!str) return ''; return String(str).replace(/[&<>]/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;' })[m]); }
+        function encodeActionValue(str) { return encodeURIComponent(str || ''); }
+        function decodeActionValue(str) { return decodeURIComponent(str || ''); }
+        function isProjectOverdue(project) {
+            if (!project.due_date || (project.pendingAmount || 0) <= 0) return false;
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            const due = new Date(project.due_date); due.setHours(0, 0, 0, 0);
+            return due < today;
+        }
+        function renderClientsWithPagination() { let clients = groupProjectsByClient(allProjects); let filtered = currentSearchTerm ? clients.filter(c => c.clientName.toLowerCase().includes(currentSearchTerm.toLowerCase()) || c.mobile.includes(currentSearchTerm)) : clients; const totalPages = Math.ceil(filtered.length / itemsPerPage); const paginated = filtered.slice((currentPage-1)*itemsPerPage, currentPage*itemsPerPage); renderTable(paginated); renderPagination(totalPages); }
+        function renderTable(clients) { const tbody = document.getElementById('clientsTableBody'); if (!clients.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;"><i class="fas fa-users"></i> No clients found</td></tr>'; return; } let html = ''; for (let client of clients) { let firstId = client.projects[0]?.id || ''; let totalPending = client.projects.reduce((s, p) => s + (p.pendingAmount || 0), 0); let allComplete = client.projects.length > 0 && client.projects.every(p => p.pendingAmount === 0); let overdueCount = client.projects.filter(isProjectOverdue).length; const actionName = encodeActionValue(client.clientName); const actionMobile = encodeActionValue(client.mobile); html += `<tr><td class="client-name">${escapeHtml(client.clientName)}${allComplete ? '<span class="status-badge-completed"><i class="fas fa-check-circle"></i> Done</span>' : ''}${overdueCount ? `<span class="overdue-badge"><i class="fas fa-calendar-times"></i> ${overdueCount} Overdue</span>` : ''}</td><td><i class="fas fa-phone-alt"></i> ${escapeHtml(client.mobile)}</td><td><span style="font-weight:600;">${client.projects.length}</span> project(s)${totalPending > 0 ? `<div class="pending-warning"><i class="fas fa-exclamation-triangle"></i> ₹${totalPending.toLocaleString()} pending</div>` : (client.projects.length > 0 ? '<div style="color:#059669; font-size:0.7rem;">✓ Fully paid</div>' : '')}</td><td><div class="action-btns"><button class="btn-view" onclick="goToClientDashboard('${firstId}')"><i class="fas fa-eye"></i> View</button><button class="btn-edit" onclick="editClientHandler('${actionName}', '${actionMobile}')"><i class="fas fa-edit"></i> Edit</button><button class="btn-credential" onclick="viewCredentials('${actionName}', '${actionMobile}')"><i class="fas fa-key"></i> Credentials</button>${totalPending > 0 ? '<button class="btn-delete disabled" disabled><i class="fas fa-trash"></i> Delete</button>' : `<button class="btn-delete" onclick="deleteClientHandler('${actionName}', '${actionMobile}')"><i class="fas fa-trash"></i> Delete</button>`}</div></td></tr>`; } tbody.innerHTML = html; }
+        function renderPagination(totalPages) { const div = document.getElementById('pagination'); if (totalPages <= 1) { div.innerHTML = ''; return; } let html = `<button onclick="changePage(1)" ${currentPage===1?'disabled':''}>First</button><button onclick="changePage(${currentPage-1})" ${currentPage===1?'disabled':''}>Prev</button>`; for (let i=Math.max(1,currentPage-1); i<=Math.min(totalPages,currentPage+1); i++) html += `<button class="${i===currentPage?'active':''}" onclick="changePage(${i})">${i}</button>`; html += `<button onclick="changePage(${currentPage+1})" ${currentPage===totalPages?'disabled':''}>Next</button><button onclick="changePage(${totalPages})" ${currentPage===totalPages?'disabled':''}>Last</button>`; div.innerHTML = html; }
+        window.changePage = function(page) { currentPage = page; renderClientsWithPagination(); };
+        
+        window.goToClientDashboard = (id) => window.location.href = `clientdashboard.html?admin=true&id=${id}`;
+
+        function renderEditProjectDueDates(projects) {
+            const container = document.getElementById('editProjectDueDates');
+            if (!container) return;
+            container.innerHTML = projects.map(project => {
+                const dueDate = project.due_date ? String(project.due_date).slice(0, 10) : '';
+                return `<div class="edit-project-date-row">
+                    <div class="edit-project-name">${escapeHtml(project.project_name || 'Untitled Project')}</div>
+                    <input type="date" class="edit-project-due-date" data-project-id="${project.id}" value="${dueDate}">
+                </div>`;
+            }).join('');
+        }
+
+        function collectEditProjectDueDates() {
+            return Array.from(document.querySelectorAll('.edit-project-due-date')).map(input => ({
+                id: Number(input.getAttribute('data-project-id')),
+                dueDate: input.value || null
+            })).filter(item => item.id);
+        }
+
+        window.editClientHandler = function(clientName, mobile) {
+            clientName = decodeActionValue(clientName);
+            mobile = decodeActionValue(mobile);
+            const projects = allProjects.filter(p => p.client_name === clientName && p.mobile === mobile);
+            if (!projects.length) {
+                showToast('Client not found', 'error');
+                return;
+            }
+
+            const firstProject = projects[0];
+            editingClientOriginal = { clientName, mobile, projectIds: projects.map(p => p.id) };
+            document.getElementById('editClientName').value = clientName;
+            document.getElementById('editMobileNumber').value = mobile;
+            document.getElementById('editClientEmail').value = firstProject.email || '';
+            document.getElementById('editClientAddress').value = firstProject.address || '';
+            renderEditProjectDueDates(projects);
+            document.getElementById('editClientModal').style.display = 'flex';
+        };
+
+        async function updateClientDetails(updatedClient) {
+            if (!editingClientOriginal?.projectIds?.length) return false;
+            const updateObj = {
+                client_name: updatedClient.clientName,
+                mobile: updatedClient.mobile,
+                email: updatedClient.email || null,
+                address: updatedClient.address || null
+            };
+
+            let { error } = await supabaseClient
+                .from('clients')
+                .update(updateObj)
+                .eq('admin_id', currentUser.id)
+                .in('id', editingClientOriginal.projectIds);
+
+            if (error && (String(error.message || '').toLowerCase().includes('email') || String(error.message || '').toLowerCase().includes('address'))) {
+                delete updateObj.email;
+                delete updateObj.address;
+                ({ error } = await supabaseClient
+                    .from('clients')
+                    .update(updateObj)
+                    .eq('admin_id', currentUser.id)
+                    .in('id', editingClientOriginal.projectIds));
+                if (!error) showToast('Client updated. Add email/address columns in Supabase to save those fields.', 'error');
+            }
+            if (error) throw error;
+
+            for (const item of updatedClient.projectDueDates || []) {
+                const { error: dueDateError } = await supabaseClient
+                    .from('clients')
+                    .update({ due_date: item.dueDate })
+                    .eq('admin_id', currentUser.id)
+                    .eq('id', item.id);
+                if (dueDateError) {
+                    if (String(dueDateError.message || '').toLowerCase().includes('due_date')) {
+                        showToast('Add due_date column in Supabase to save due dates.', 'error');
+                        break;
+                    }
+                    throw dueDateError;
+                }
+            }
+
+            const oldKey = editingClientOriginal.clientName + '_' + editingClientOriginal.mobile;
+            const creds = clientCredentialsStore.get(oldKey);
+            const { error: credError } = await supabaseClient
+                .from('client_credentials')
+                .update({ client_name: updatedClient.clientName, mobile: updatedClient.mobile })
+                .eq('admin_id', currentUser.id)
+                .eq('client_name', editingClientOriginal.clientName)
+                .eq('mobile', editingClientOriginal.mobile);
+            if (credError) throw credError;
+
+            const { error: enquiryError } = await supabaseClient
+                .from('enquiries')
+                .update({ client_mobile: updatedClient.mobile })
+                .eq('client_mobile', editingClientOriginal.mobile)
+                .in('client_id', editingClientOriginal.projectIds);
+            if (enquiryError) console.warn('Enquiry mobile update skipped:', enquiryError);
+
+            if (creds) {
+                clientCredentialsStore.delete(oldKey);
+                clientCredentialsStore.set(updatedClient.clientName + '_' + updatedClient.mobile, creds);
+            }
+            return true;
+        }
+        
+        // Deletes client projects plus all DB data linked to those projects/client login.
+        window.deleteClientHandler = async (clientName, mobile) => { 
+            clientName = decodeActionValue(clientName);
+            mobile = decodeActionValue(mobile);
+            const projects = allProjects.filter(p => p.client_name === clientName && p.mobile === mobile); 
+            if (!projects.length) {
+                showToast('No projects found to delete', 'error');
+                return;
+            }
+
+            const hasPending = projects.some(p => p.pendingAmount > 0); 
+            if (hasPending) { 
+                showToast(`Pending payment exists for ${clientName}`, 'error'); 
+                return; 
+            } 
+
+            if (!await showConfirmDialog(`Delete client "${clientName}" (${projects.length} projects)? This will permanently delete their projects, payments, requirements, chat messages and credentials from DB.`)) return; 
+            
+            const projectIds = projects.map(p => p.id);
+            const deleteSteps = [
+                supabaseClient.from('payments').delete().in('client_id', projectIds),
+                supabaseClient.from('project_requirements').delete().in('project_id', projectIds),
+                supabaseClient.from('project_requirements').delete().in('client_id', projectIds),
+                supabaseClient.from('enquiries').delete().in('client_id', projectIds),
+                supabaseClient.from('enquiries').delete().eq('client_mobile', mobile),
+                supabaseClient.from('client_credentials').delete().eq('admin_id', currentUser.id).eq('client_name', clientName).eq('mobile', mobile),
+                supabaseClient.from('clients').delete().eq('admin_id', currentUser.id).in('id', projectIds)
+            ];
+
+            try {
+                for (const step of deleteSteps) {
+                    const { error } = await step;
+                    if (error) throw error;
+                }
+
+                clientCredentialsStore.delete(clientName + '_' + mobile);
+                await loadData(); 
+                showToast(`Deleted ${projects.length} project(s) and all related DB data for ${clientName}`); 
+            } catch (err) {
+                console.error('Client full delete failed:', err);
+                showToast(`Delete failed: ${err.message}`, 'error');
+            }
+        };
+        
+        function updateExistingClientSelect() {
+            const select = document.getElementById('existingClientSelect');
+            const clients = groupProjectsByClient(allProjects);
+            select.innerHTML = '<option value="">Choose...</option>';
+            for (let c of clients) {
+                const option = document.createElement('option');
+                option.value = c.clientName;
+                option.setAttribute('data-mobile', c.mobile);
+                option.textContent = `${c.clientName} (${c.mobile})`;
+                select.appendChild(option);
+            }
+        }
+        
+        document.getElementById('clientForm').addEventListener('submit', async function(e) { 
+            e.preventDefault(); 
+            let clientName, mobile, email = '', address = '';
+            let isExisting = document.querySelector('input[name="clientType"]:checked')?.value === 'existing'; 
+            if (isExisting) { 
+                const select = document.getElementById('existingClientSelect'); 
+                clientName = select.value; 
+                mobile = select.options[select.selectedIndex]?.getAttribute('data-mobile') || ''; 
+                if (!clientName) { showToast('Select a client', 'error'); return; } 
+            } else { 
+                clientName = document.getElementById('clientName').value.trim(); 
+                mobile = document.getElementById('mobileNumber').value.trim(); 
+                email = document.getElementById('clientEmail').value.trim();
+                address = document.getElementById('clientAddress').value.trim();
+                if (!clientName || !/^\d{10}$/.test(mobile)) { showToast('Valid name & 10-digit mobile required', 'error'); return; } 
+                if (email && !/^\S+@\S+\.\S+$/.test(email)) { showToast('Invalid email format', 'error'); return; }
+            } 
+            const projectName = document.getElementById('projectName').value.trim(); 
+            const quotationAmount = parseFloat(document.getElementById('quotationAmount').value); 
+            const projectDate = document.getElementById('projectDate').value; 
+            const dueDate = document.getElementById('dueDate').value;
+            if (!projectName || isNaN(quotationAmount) || quotationAmount<=0 || !projectDate) { showToast('Fill all project fields correctly', 'error'); return; } 
+            const result = await addProject({ 
+                clientName, mobile, projectName, quotationAmount, projectDate, dueDate,
+                isNewClient: !isExisting,
+                email: !isExisting ? email : undefined,
+                address: !isExisting ? address : undefined
+            }); 
+            if (result) { 
+                await loadData(); 
+                showToast(`Project "${projectName}" added successfully`); 
+                document.getElementById('clientModal').style.display = 'none'; 
+                document.getElementById('clientForm').reset(); 
+                document.getElementById('projectDate').value = new Date().toISOString().slice(0,10);
+                document.getElementById('dueDate').value = '';
+                document.getElementById('clientEmail').value = '';
+                document.getElementById('clientAddress').value = '';
+                if (!isExisting) { 
+                    document.querySelector('input[value="new"]').checked = true; 
+                    document.getElementById('newClientFields').style.display = 'block'; 
+                    document.getElementById('existingClientFields').classList.remove('visible'); 
+                } 
+            } 
+        });
+
+        document.getElementById('editClientForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const clientName = document.getElementById('editClientName').value.trim();
+            const mobile = document.getElementById('editMobileNumber').value.trim();
+            const email = document.getElementById('editClientEmail').value.trim();
+            const address = document.getElementById('editClientAddress').value.trim();
+            const projectDueDates = collectEditProjectDueDates();
+
+            if (!clientName || !/^\d{10}$/.test(mobile)) {
+                showToast('Valid name & 10-digit mobile required', 'error');
+                return;
+            }
+            if (email && !/^\S+@\S+\.\S+$/.test(email)) {
+                showToast('Invalid email format', 'error');
+                return;
+            }
+
+            const duplicate = allProjects.some(p =>
+                p.client_name === clientName &&
+                p.mobile === mobile &&
+                (!editingClientOriginal || (p.client_name !== editingClientOriginal.clientName || p.mobile !== editingClientOriginal.mobile))
+            );
+            if (duplicate) {
+                showToast('Another client already has this name and phone', 'error');
+                return;
+            }
+
+            try {
+                await updateClientDetails({ clientName, mobile, email, address, projectDueDates });
+                document.getElementById('editClientModal').style.display = 'none';
+                editingClientOriginal = null;
+                await loadData();
+                showToast('Client updated successfully');
+            } catch (err) {
+                console.error('Client update failed:', err);
+                showToast(`Update failed: ${err.message}`, 'error');
+            }
+        });
+        
+        document.getElementById('openAddModal').onclick = () => { 
+            document.getElementById('clientForm').reset(); 
+            document.getElementById('projectDate').value = new Date().toISOString().slice(0,10);
+            document.getElementById('dueDate').value = '';
+            document.getElementById('clientEmail').value = '';
+            document.getElementById('clientAddress').value = '';
+            document.querySelector('input[value="new"]').checked = true; 
+            document.getElementById('newClientFields').style.display = 'block'; 
+            document.getElementById('existingClientFields').classList.remove('visible'); 
+            document.getElementById('clientModal').style.display = 'flex'; 
+        };
+        document.querySelectorAll('.close-modal, #cancelModal').forEach(el => el?.addEventListener('click', () => document.getElementById('clientModal').style.display = 'none'));
+        document.querySelectorAll('#closeEditModal, #cancelEditModal').forEach(el => el?.addEventListener('click', () => { document.getElementById('editClientModal').style.display = 'none'; editingClientOriginal = null; }));
+        document.getElementById('closeCredModal').onclick = () => document.getElementById('credentialsModal').style.display = 'none';
+        document.getElementById('closeCredModalFooter').onclick = () => document.getElementById('credentialsModal').style.display = 'none';
+        document.getElementById('searchInput').addEventListener('input', (e) => { currentSearchTerm = e.target.value; currentPage=1; renderClientsWithPagination(); });
+        const radioNew = document.querySelector('input[value="new"]'), radioExist = document.querySelector('input[value="existing"]'), newDiv = document.getElementById('newClientFields'), existDiv = document.getElementById('existingClientFields');
+        radioNew?.addEventListener('change', () => { newDiv.style.display = 'block'; existDiv.classList.remove('visible'); });
+        radioExist?.addEventListener('change', () => { newDiv.style.display = 'none'; existDiv.classList.add('visible'); });
+        function toggleSidebar() { document.getElementById('sidebar').classList.toggle('closed'); document.getElementById('mainContent').classList.toggle('expanded'); }
+        document.getElementById('sidebarToggle').addEventListener('click', toggleSidebar); if(window.innerWidth<=768) { document.getElementById('sidebar').classList.add('closed'); document.getElementById('mainContent').classList.add('expanded'); }
+        const profileBtn = document.getElementById('profileBtn'), profileDropdown = document.getElementById('profileDropdown'); profileBtn?.addEventListener('click', (e) => { e.stopPropagation(); profileDropdown.classList.toggle('show'); }); document.addEventListener('click', () => profileDropdown?.classList.remove('show')); document.getElementById('logoutBtn').addEventListener('click', () => { localStorage.clear(); sessionStorage.clear(); window.location.href = 'Login.html'; });
+        
+        if(currentUser) { const initial = (currentUser.full_name || 'Admin').charAt(0).toUpperCase(); document.getElementById('profileAvatar').innerText = initial; document.getElementById('profileName').innerText = currentUser.full_name || 'Admin'; }
+        async function init() { if(!checkAuth()) return; await loadData(); document.getElementById('projectDate').value = new Date().toISOString().slice(0,10); }
+        init();
+    </script>
+</body>
+</html>

@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinTrack Pro | Admin Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            min-height: 100vh;
+            background: #ffffff;
+            color: #1e293b;
+        }
+
+        /* No gradients, pure white background */
+        .bg-gradient {
+            display: none;
+        }
+
+        /* Navigation - pure white */
+        .nav {
+            background: #ffffff;
+            border-bottom: 1px solid #eef2f6;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            padding: 1rem 2rem;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+        }
+
+        .nav-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .logo {
+            font-size: 1.6rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #2563eb, #5b21b6);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            cursor: pointer;
+        }
+
+        .section {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 5rem 2rem;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .hero-section {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 3rem;
+            flex-wrap: wrap;
+        }
+
+        .hero-content {
+            flex: 1;
+        }
+
+        .hero-content h1 {
+            font-size: 3.2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #0f172a, #2563eb);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 1.5rem;
+            letter-spacing: -0.02em;
+        }
+
+        .hero-content p {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            color: #334155;
+            margin-bottom: 2rem;
+        }
+
+        .hero-stats {
+            display: flex;
+            gap: 2rem;
+            margin-top: 2rem;
+        }
+
+        .hero-stats div {
+            text-align: center;
+            background: #f8fafc;
+            padding: 0.5rem 1rem;
+            border-radius: 1rem;
+        }
+
+        .hero-stats h3 {
+            font-size: 1.8rem;
+            color: #d97706;
+        }
+
+        .hero-stats p {
+            font-size: 0.8rem;
+            margin: 0;
+            color: #475569;
+        }
+
+        .login-wrapper {
+            flex: 0.8;
+            min-width: 320px;
+        }
+
+        .login-card {
+            background: #ffffff;
+            border-radius: 1.8rem;
+            padding: 2rem;
+            border: 1px solid #eef2f6;
+            box-shadow: 0 20px 35px -12px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.02);
+        }
+
+        .form-group {
+            margin-bottom: 1.2rem;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 0.85rem 1rem;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            font-family: inherit;
+            font-size: 0.95rem;
+            color: #0f172a;
+            transition: all 0.2s;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 0.85rem;
+            background: linear-gradient(135deg, #3b82f6, #7c3aed);
+            color: white;
+            border: none;
+            border-radius: 1rem;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .submit-btn:hover {
+            transform: scale(0.98);
+            opacity: 0.92;
+        }
+
+        .error-message {
+            background: #fef2f2;
+            border-left: 4px solid #dc2626;
+            border-radius: 0.9rem;
+            padding: 0.8rem 1rem;
+            margin-bottom: 1rem;
+            color: #b91c1c;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            display: none;
+        }
+
+        .success-message {
+            background: #ecfdf5;
+            border-left: 4px solid #059669;
+            border-radius: 0.9rem;
+            padding: 0.8rem 1rem;
+            margin-bottom: 1rem;
+            color: #065f46;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            display: none;
+        }
+
+        .switch-text {
+            text-align: center;
+            margin-top: 1.2rem;
+            color: #475569;
+            font-size: 0.85rem;
+        }
+
+        .switch-link {
+            color: #2563eb;
+            cursor: pointer;
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .switch-link:hover {
+            text-decoration: underline;
+        }
+
+        .demo-credentials {
+            background: #f8fafc;
+            border-radius: 1rem;
+            padding: 0.7rem;
+            margin-top: 1.2rem;
+            text-align: center;
+            font-size: 0.75rem;
+            color: #475569;
+            border: 1px solid #eef2f6;
+        }
+
+        .demo-credentials span {
+            color: #2563eb;
+            font-weight: 700;
+        }
+
+        .remember-me {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1.2rem;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            color: #334155;
+            font-size: 0.85rem;
+        }
+
+        .single-user-badge {
+            background: linear-gradient(135deg, #f59e0b, #ea580c);
+            color: white;
+            padding: 0.3rem 1rem;
+            border-radius: 2rem;
+            font-size: 0.7rem;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 0.6s linear infinite;
+            margin-right: 8px;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            border-top: 1px solid #eef2f6;
+            color: #5b687c;
+            background: #ffffff;
+        }
+
+        .scroll-to-top {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 99;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            color: #3b82f6;
+        }
+
+        .scroll-to-top:hover {
+            transform: scale(1.1);
+            background: #2563eb;
+            color: white;
+            border-color: #2563eb;
+        }
+
+        @media (max-width: 968px) {
+            .hero-section {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .login-wrapper {
+                width: 100%;
+            }
+
+            .hero-stats {
+                justify-content: center;
+            }
+        }
+
+        /* Additional white theme refinements */
+        input::placeholder {
+            color: #94a3b8;
+        }
+
+        .login-card h3 {
+            color: #0f172a;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+
+        .login-card p {
+            color: #475569;
+            font-size: 0.85rem;
+        }
+
+        .checkbox-label input {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+            accent-color: #2563eb;
+        }
+
+        body,
+        html {
+            background: #ffffff;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- No gradient overlay - pure white -->
+    <nav class="nav">
+        <div class="nav-container">
+            <div class="logo" onclick="scrollToSection('home')"><i class="fas fa-chart-line"></i><span>FinTrack
+                    Pro</span></div>
+        </div>
+    </nav>
+
+    <!-- HOME SECTION -->
+    <section id="home" class="section">
+        <div class="hero-section">
+            <div class="hero-content">
+                <h1>Manage Clients,<br>Track Payments,<br>Grow Business</h1>
+                <p>FinTrack Pro helps you manage your clients, track project payments, and monitor business performance
+                    — all data stored securely in cloud.</p>
+                <div class="hero-stats">
+                    <div>
+                        <h3>100%</h3>
+                        <p>Cloud Native</p>
+                    </div>
+                    <div>
+                        <h3>24/7</h3>
+                        <p>Accessibility</p>
+                    </div>
+                    <div>
+                        <h3>Secure</h3>
+                        <p>Data Storage</p>
+                    </div>
+                </div>
+            </div>
+            <div class="login-wrapper">
+                <div class="login-card">
+                    <div style="text-align: center;">
+                        <div class="single-user-badge"><i class="fas fa-user-lock"></i> Admin Portal · Secure Access
+                        </div>
+                    </div>
+                    <div id="loginSection">
+                        <div style="text-align:center; margin-bottom:1.2rem;">
+                            <h3>Welcome Back</h3>
+                            <p>Login to admin dashboard</p>
+                        </div>
+                        <div id="loginError" class="error-message"><i class="fas fa-exclamation-circle"></i><span
+                                id="loginErrorText"></span></div>
+                        <form id="loginForm">
+                            <div class="form-group"><input type="text" id="loginIdentifier" required
+                                    placeholder="Email or Mobile"></div>
+                            <div class="form-group"><input type="password" id="loginPassword" required
+                                    placeholder="Password"></div>
+                            <div class="remember-me"><label class="checkbox-label"><input type="checkbox"
+                                        id="rememberMe"> Remember Me</label><span></span></div>
+                            <button type="submit" class="submit-btn" id="loginBtn">Login</button>
+                        </form>
+                        <div class="switch-text">Don't have an account? <span class="switch-link"
+                                onclick="showRegister()">Register here</span></div>
+                        <div class="demo-credentials"><i class="fas fa-info-circle"></i> Demo:
+                            <span>admin@fintrack.com</span> / <span>admin123</span></div>
+                    </div>
+                    <div id="registerSection" style="display: none;">
+                        <div style="text-align:center; margin-bottom:1rem;">
+                            <h3>Create Account</h3>
+                            <p>Only ONE registration allowed</p>
+                        </div>
+                        <div id="registerError" class="error-message"></div>
+                        <div id="registerSuccess" class="success-message"></div>
+                        <form id="registerFormElement">
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.8rem;">
+                                <div class="form-group"><input type="text" id="regFirstName" placeholder="First Name"
+                                        required></div>
+                                <div class="form-group"><input type="text" id="regLastName" placeholder="Last Name"
+                                        required></div>
+                            </div>
+                            <div class="form-group"><input type="email" id="regEmail" placeholder="Email" required>
+                            </div>
+                            <div class="form-group"><input type="tel" id="regMobile" placeholder="Mobile (10 digit)"
+                                    required></div>
+                            <div class="form-group"><input type="password" id="regPassword"
+                                    placeholder="Password (min 6)" required></div>
+                            <div class="form-group"><input type="password" id="regConfirmPassword"
+                                    placeholder="Confirm Password" required></div>
+                            <button type="submit" class="submit-btn">Register</button>
+                        </form>
+                        <div class="switch-text">Already have an account? <span class="switch-link"
+                                onclick="showLogin()">Login here</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <p>&copy; 2025 FinTrack Pro | Cloud Based Finance Manager | All Rights Reserved</p>
+        <p style="margin-top: 0.5rem; font-size: 0.8rem;">Secured by Supabase | Built with ❤️ for Business Owners</p>
+    </footer>
+    <div class="scroll-to-top" onclick="scrollToTop()"><i class="fas fa-arrow-up"></i></div>
+
+    <script>
+        // ==================== ALL ORIGINAL FUNCTIONALITY INTACT ====================
+        // Only theme changed to pure white - no theme toggle, no dark mode
+        // No functionality changes: login, register, session, redirects, etc unchanged
+        const supabaseUrl = 'https://qgxuifytedouxhigfxfw.supabase.co';
+        const supabaseKey = 'sb_publishable_RUIm4K2_ERU0DSht6rmZQQ_pXCRglp-';
+        let supabaseClient = null;
+        if (typeof supabase !== 'undefined' && supabase.createClient) {
+            supabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+        }
+
+        async function clearStaleSessionData() {
+            try {
+                const storedUser = localStorage.getItem('currentUser') || sessionStorage.getItem('currentUser');
+                if (storedUser && supabaseClient) {
+                    const userData = JSON.parse(storedUser);
+                    if (userData?.id) {
+                        const { data, error } = await supabaseClient.from('admin_users').select('id').eq('id', userData.id).maybeSingle();
+                        if (error || !data) { localStorage.clear(); sessionStorage.clear(); }
+                    } else { localStorage.clear(); sessionStorage.clear(); }
+                }
+            } catch (e) { localStorage.clear(); sessionStorage.clear(); }
+        }
+        clearStaleSessionData();
+
+        // Login handler - EXACT original logic
+        document.getElementById('loginForm')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const identifier = document.getElementById('loginIdentifier').value.trim();
+            const password = document.getElementById('loginPassword').value;
+            const rememberMe = document.getElementById('rememberMe').checked;
+            const loginBtn = document.getElementById('loginBtn');
+            const originalText = loginBtn.innerHTML;
+            loginBtn.innerHTML = '<span class="loading-spinner"></span> Logging in...';
+            loginBtn.disabled = true;
+
+            if (!supabaseClient) {
+                showError('loginError', 'Backend connection failed.');
+                loginBtn.innerHTML = originalText;
+                loginBtn.disabled = false;
+                return;
+            }
+
+            const isEmail = identifier.includes('@');
+            let query = supabaseClient.from('admin_users').select('*');
+            query = isEmail ? query.eq('email', identifier) : query.eq('mobile', identifier);
+            const { data, error } = await query.maybeSingle();
+
+            if (error || !data || data.password !== password) {
+                showError('loginError', 'Invalid credentials.');
+                loginBtn.innerHTML = originalText;
+                loginBtn.disabled = false;
+                return;
+            }
+
+            localStorage.clear();
+            sessionStorage.clear();
+            const userData = {
+                id: data.id,
+                firstName: data.full_name?.split(' ')[0] || 'User',
+                lastName: data.full_name?.split(' ')[1] || '',
+                email: data.email,
+                mobile: data.mobile
+            };
+
+            if (rememberMe) {
+                localStorage.setItem('isLoggedIn', 'true');
+                localStorage.setItem('userName', userData.firstName);
+                localStorage.setItem('userEmail', userData.email);
+                localStorage.setItem('userId', data.id);
+                localStorage.setItem('currentUser', JSON.stringify(userData));
+            } else {
+                sessionStorage.setItem('isLoggedIn', 'true');
+                sessionStorage.setItem('userName', userData.firstName);
+                sessionStorage.setItem('userEmail', userData.email);
+                sessionStorage.setItem('userId', data.id);
+                sessionStorage.setItem('currentUser', JSON.stringify(userData));
+            }
+            window.location.href = 'Dashboard.html';
+        });
+
+        // Register handler - original single account logic
+        document.getElementById('registerFormElement')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!supabaseClient) { showAppMessage("Backend error", true); return; }
+
+            // Check if any admin exists (only one registration allowed)
+            const { count, error: countError } = await supabaseClient.from('admin_users').select('*', { count: 'exact', head: true });
+            if (countError || count > 0) {
+                const errDiv = document.getElementById('registerError');
+                errDiv.style.display = 'flex';
+                errDiv.innerHTML = '<i class="fas fa-ban"></i> Registration closed! Only one account allowed.';
+                setTimeout(() => errDiv.style.display = 'none', 4000);
+                return;
+            }
+
+            const firstName = document.getElementById('regFirstName').value.trim();
+            const lastName = document.getElementById('regLastName').value.trim();
+            const email = document.getElementById('regEmail').value.trim();
+            const mobile = document.getElementById('regMobile').value.trim();
+            const password = document.getElementById('regPassword').value;
+            const confirm = document.getElementById('regConfirmPassword').value;
+
+            if (!firstName || !lastName || !email || !mobile) {
+                showAppMessage("All fields required", true);
+                return;
+            }
+            if (!/^\d{10}$/.test(mobile)) {
+                showAppMessage("Valid 10-digit mobile required", true);
+                return;
+            }
+            if (password.length < 6) {
+                showAppMessage("Password min 6 characters", true);
+                return;
+            }
+            if (password !== confirm) {
+                showAppMessage("Passwords do not match", true);
+                return;
+            }
+
+            const { error } = await supabaseClient.from('admin_users').insert([{
+                full_name: `${firstName} ${lastName}`,
+                email,
+                mobile,
+                password,
+                role: 'admin',
+                is_active: true
+            }]);
+
+            if (error) {
+                showAppMessage("Registration failed: " + error.message, true);
+                return;
+            }
+
+            showAppMessage("Registration successful! Please login.", false);
+            showLogin();
+            document.getElementById('loginIdentifier').value = email;
+        });
+
+        function showError(elementId, message) {
+            const errorDiv = document.getElementById(elementId);
+            errorDiv.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${message}`;
+            errorDiv.style.display = 'flex';
+            setTimeout(() => errorDiv.style.display = 'none', 5000);
+        }
+
+        function showAppMessage(message, isError = false) {
+            const toast = document.createElement('div');
+            toast.style.cssText = `position:fixed;right:20px;top:20px;z-index:3000;max-width:340px;background:${isError ? '#dc2626' : '#059669'};color:#fff;padding:0.85rem 1rem;border-radius:0.8rem;box-shadow:0 12px 28px rgba(15,23,42,0.18);font-size:0.9rem;font-weight:700;`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3500);
+        }
+
+        function scrollToSection(id) {
+            document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function scrollToTop() {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function showLogin() {
+            document.getElementById('loginSection').style.display = 'block';
+            document.getElementById('registerSection').style.display = 'none';
+        }
+
+        function showRegister() {
+            document.getElementById('loginSection').style.display = 'none';
+            document.getElementById('registerSection').style.display = 'block';
+        }
+
+        // Make functions globally available
+        window.scrollToSection = scrollToSection;
+        window.scrollToTop = scrollToTop;
+        window.showLogin = showLogin;
+        window.showRegister = showRegister;
+
+        // Ensure pure white background throughout
+        document.body.style.background = "#ffffff";
+        document.body.style.color = "#1e293b";
+
+        // Remove any gradient elements
+        const gradientBg = document.querySelector('.bg-gradient');
+        if (gradientBg) gradientBg.style.display = 'none';
+
+        // Ensure all cards and nav have pure white background
+        const loginCards = document.querySelectorAll('.login-card');
+        loginCards.forEach(card => {
+            card.style.background = '#ffffff';
+        });
+        const navBar = document.querySelector('.nav');
+        if (navBar) navBar.style.background = '#ffffff';
+        const footerElem = document.querySelector('.footer');
+        if (footerElem) footerElem.style.background = '#ffffff';
+
+        // Set the page background to pure white (no dark gradients)
+        const style = document.createElement('style');
+        style.textContent = `
+            body, html {
+                background: #ffffff !important;
+            }
+            .bg-gradient {
+                display: none !important;
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+
+</html>

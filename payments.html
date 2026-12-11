@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payments | FinTrack Pro</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: #f0f2f5;
+            color: #1e293b;
+            min-height: 100vh;
+        }
+        
+        /* permanently light theme – all dark overrides removed */
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 280px;
+            height: 100vh;
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(0);
+            border-right: 1px solid rgba(0, 0, 0, 0.08);
+            z-index: 200;
+            transition: all 0.3s ease;
+            transform: translateX(0);
+            box-shadow: 0 0 20px rgba(0,0,0,0.02);
+        }
+        
+        .sidebar.closed { transform: translateX(-280px); }
+        
+        .sidebar-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .sidebar-header .logo-icon { font-size: 2rem; background: linear-gradient(135deg, #3b82f6, #8b5cf6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .sidebar-nav { padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+        .sidebar-nav a { text-decoration: none; color: #475569; font-weight: 600; padding: 0.75rem 1rem; border-radius: 1rem; transition: all 0.3s; display: flex; align-items: center; gap: 0.75rem; }
+        .sidebar-nav a.active { background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; box-shadow: 0 4px 12px rgba(59,130,246,0.25); }
+        .sidebar-nav a:hover:not(.active) { background: #f1f5f9; color: #0f172a; transform: translateX(5px); }
+        
+        .sidebar-toggle {
+            position: fixed;
+            top: 1rem;
+            left: 1rem;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+            padding: 0.75rem;
+            cursor: pointer;
+            z-index: 210;
+            color: #3b82f6;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+        }
+        .main-content { margin-left: 280px; transition: all 0.3s ease; min-height: 100vh; }
+        .main-content.expanded { margin-left: 0; }
+        
+        .top-bar {
+            background: white;
+            border-bottom: 1px solid #e2e8f0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            padding: 0.75rem 2rem;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 1rem;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+        }
+        
+        .profile-container { position: relative; }
+        .profile-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 2rem;
+            padding: 0.4rem 1rem;
+            cursor: pointer;
+        }
+        .profile-avatar {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+        }
+        .profile-dropdown {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            margin-top: 0.5rem;
+            background: white;
+            backdrop-filter: blur(0);
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            width: 200px;
+            display: none;
+            z-index: 1000;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1);
+        }
+        .profile-dropdown.show { display: block; }
+        .profile-menu-item { padding: 0.75rem 1rem; display: flex; align-items: center; gap: 0.75rem; cursor: pointer; color: #334155; }
+        .profile-menu-item:hover { background: #f1f5f9; }
+        .profile-menu-item.logout { color: #dc2626; }
+        
+        /* theme toggle hidden but keep container for layout (avoid missing element errors) */
+        .theme-toggle {
+            display: none;
+        }
+        
+        .container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+        .header-section { margin-bottom: 2rem; }
+        .header-badge { display: inline-flex; align-items: center; gap: 0.5rem; background: #eff6ff; padding: 0.4rem 1rem; border-radius: 2rem; font-size: 0.75rem; color: #2563eb; margin-bottom: 1rem; }
+        .header-title { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+        .header-title h1 { font-size: 2.5rem; font-weight: 800; background: linear-gradient(135deg, #0f172a, #334155); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .search-bar { position: relative; max-width: 400px; margin: 1.5rem 0; }
+        .search-bar i { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: #94a3b8; }
+        .search-bar input { width: 100%; padding: 0.875rem 1rem 0.875rem 2.75rem; background: white; border: 1px solid #cbd5e1; border-radius: 1rem; color: #1e293b; font-weight: 500; transition: all 0.2s; }
+        .search-bar input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+        
+        .payments-table {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(0);
+            border-radius: 1.5rem;
+            border: 1px solid #e2e8f0;
+            overflow-x: auto;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.02);
+        }
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; padding: 1rem 1.5rem; background: #f8fafc; color: #1e293b; font-weight: 700; border-bottom: 1px solid #e2e8f0; }
+        td { padding: 1rem 1.5rem; border-bottom: 1px solid #f1f5f9; color: #334155; }
+        th.actions-col, td.actions-col { text-align: center; }
+        .client-name { font-weight: 800; color: #0f172a; }
+        .total-paid { color: #059669; font-weight: 700; }
+        .pending-amount { color: #d97706; font-weight: 700; }
+        .overdue-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            margin-left: 0.45rem;
+            background: #fee2e2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            border-radius: 999px;
+            padding: 0.18rem 0.5rem;
+            font-size: 0.68rem;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            box-shadow: 0 2px 6px rgba(59,130,246,0.2);
+            transition: transform 0.1s ease;
+        }
+        .btn-primary:hover { transform: translateY(-1px); }
+        .view-btn {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            border: none;
+            padding: 0.38rem 0.7rem;
+            border-radius: 0.55rem;
+            font-size: 0.72rem;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .delete-client-btn {
+            background: #fee2e2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            padding: 0.38rem 0.7rem;
+            border-radius: 0.55rem;
+            cursor: pointer;
+            margin-left: 0.35rem;
+            font-weight: 600;
+            font-size: 0.72rem;
+        }
+        .delete-client-btn:hover {
+            background: #fecaca;
+            border-color: #f87171;
+        }
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-top: 1.5rem;
+            flex-wrap: wrap;
+        }
+        .pagination button {
+            background: white;
+            border: 1px solid #cbd5e1;
+            padding: 0.45rem 0.85rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            color: #334155;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        .pagination button.active {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: white;
+            border-color: transparent;
+        }
+        .pagination button:hover:not(.active):not(:disabled) {
+            background: #eff6ff;
+            border-color: #3b82f6;
+        }
+        .pagination button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background: white;
+            border-radius: 1.5rem;
+            max-width: 650px;
+            width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 20px 35px -12px rgba(0,0,0,0.15);
+        }
+        .modal-header { padding: 1.5rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h3 { color: #0f172a; font-weight: 700; }
+        .close-modal { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b; }
+        .modal-body { padding: 1.5rem; }
+        .form-group { margin-bottom: 1.25rem; }
+        .form-group label { display: block; font-size: 0.875rem; font-weight: 700; color: #334155; margin-bottom: 0.5rem; }
+        .form-group input, .form-group select { width: 100%; padding: 0.75rem 1rem; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 0.75rem; color: #0f172a; font-weight: 500; transition: all 0.2s; }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+        .modal-footer { padding: 1rem 1.5rem 1.5rem; display: flex; gap: 0.75rem; }
+        .btn-secondary { background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; padding: 0.75rem 1.25rem; border-radius: 0.75rem; cursor: pointer; flex: 1; font-weight: 600; }
+        .btn-save { background: linear-gradient(135deg, #10b981, #059669); color: white; border: none; padding: 0.75rem 1.25rem; border-radius: 0.75rem; cursor: pointer; flex: 1; font-weight: 600; }
+        
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #10b981;
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 0.75rem;
+            z-index: 2000;
+            animation: slideIn 0.3s ease;
+            font-weight: 600;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+        }
+        .toast.error { background: #ef4444; }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @media (max-width: 768px) {
+            .container { padding: 1rem; }
+            .main-content { margin-left: 0; }
+            .sidebar { transform: translateX(-280px); }
+        }
+    </style>
+</head>
+<body>
+    
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header"><i class="fas fa-chart-line logo-icon"></i></div>
+        <div class="sidebar-nav">
+            <a href="Dashboard.html"><i class="fas fa-tachometer-alt"></i><span>Dashboard</span></a>
+            <a href="Clients.html"><i class="fas fa-users"></i><span>Clients</span></a>
+            <a href="Payments.html" class="active"><i class="fas fa-credit-card"></i><span>Payments</span></a>
+            <a href="report.html"><i class="fas fa-file-invoice"></i><span>Reports</span></a>
+        </div>
+    </div>
+    
+    <button class="sidebar-toggle" id="sidebarToggle"><i class="fas fa-bars"></i></button>
+    
+    <div class="main-content" id="mainContent">
+        <div class="top-bar">
+            <div class="profile-container">
+                <div class="profile-btn" id="profileBtn">
+                    <div class="profile-avatar" id="profileAvatar">A</div>
+                    <span class="profile-name" id="profileName">Admin</span>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+                <div class="profile-dropdown" id="profileDropdown">
+                    <div class="profile-menu-item logout" id="logoutBtn"><i class="fas fa-sign-out-alt"></i><span>Logout</span></div>
+                </div>
+            </div>
+            <!-- theme toggle removed but keep dummy to avoid js errors? Not needed, we removed all references -->
+        </div>
+        
+        <div class="container">
+            <div class="header-section">
+                <div class="header-badge"><i class="fas fa-credit-card"></i> PAYMENT TRACKING</div>
+                <div class="header-title">
+                    <div><h1>Payments</h1><p style="color:#475569;">Track payments per client and project</p></div>
+                    <button class="btn-primary" id="openAddPayment"><i class="fas fa-plus-circle"></i> Add Payment</button>
+                </div>
+            </div>
+
+            <div class="search-bar">
+                <i class="fas fa-search"></i>
+                <input type="text" id="searchInput" placeholder="Search clients by name or phone...">
+            </div>
+
+            <div class="payments-table">
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr><th>Client Name</th><th>Phone Number</th><th>Total Paid</th><th>Total Pending</th><th class="actions-col">Actions</th></tr>
+                        </thead>
+                        <tbody id="paymentsTableBody">
+                            <tr><td colspan="5" style="text-align:center; padding:2rem;"><i class="fas fa-spinner fa-spin"></i> Loading clients...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="pagination" id="pagination"></div>
+        </div>
+    </div>
+
+    <!-- Add Payment Modal -->
+    <div id="paymentModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-hand-holding-usd"></i> Add Payment</h3>
+                <button class="close-modal" id="closePaymentModal">&times;</button>
+            </div>
+            <form id="paymentForm">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Select Client *</label>
+                        <select id="clientSelect" required>
+                            <option value="">Choose a client</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Select Project / Client Total *</label>
+                        <select id="projectSelect" required>
+                            <option value="">First select a client</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Amount (₹) *</label>
+                        <input type="text" id="paymentAmount" placeholder="Example: 1000, 1,000, or 1000.50" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Payment Date *</label>
+                        <input type="date" id="paymentDate" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" id="cancelPayment">Cancel</button>
+                    <button type="submit" class="btn-save">Add Payment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const supabaseUrl = 'https://qgxuifytedouxhigfxfw.supabase.co';
+        const supabaseKey = 'sb_publishable_RUIm4K2_ERU0DSht6rmZQQ_pXCRglp-';
+        const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+        
+        let currentUser = null;
+        let allProjects = [];
+        let allPayments = [];
+        let currentPage = 1;
+        let itemsPerPage = 8;
+        let currentSearchTerm = '';
+
+        function checkAuth() {
+            const storedUser = localStorage.getItem('currentUser') || sessionStorage.getItem('currentUser');
+            if (!storedUser) { window.location.href = 'Login.html'; return false; }
+            currentUser = JSON.parse(storedUser);
+            if (currentUser && currentUser.full_name) {
+                document.getElementById('profileAvatar').innerText = currentUser.full_name.charAt(0).toUpperCase();
+                document.getElementById('profileName').innerText = currentUser.full_name;
+            }
+            return true;
+        }
+
+        function groupProjectsByClient(projects) {
+            const clientMap = new Map();
+            for (let project of projects) {
+                const key = project.client_name + '_' + project.mobile;
+                if (!clientMap.has(key)) {
+                    clientMap.set(key, { 
+                        clientName: project.client_name, 
+                        mobile: project.mobile, 
+                        projects: [],
+                        firstProjectId: project.id
+                    });
+                }
+                clientMap.get(key).projects.push(project);
+            }
+            return Array.from(clientMap.values());
+        }
+
+        async function loadData() {
+            try {
+                const { data: projects, error: projectsError } = await supabaseClient
+                    .from('clients')
+                    .select('*')
+                    .eq('admin_id', currentUser.id)
+                    .order('client_name', { ascending: true });
+                
+                if (projectsError) throw projectsError;
+                allProjects = projects || [];
+                
+                const { data: payments, error: paymentsError } = await supabaseClient
+                    .from('payments')
+                    .select('*');
+                
+                if (paymentsError) throw paymentsError;
+                allPayments = payments || [];
+                
+                for (let project of allProjects) {
+                    const projectPayments = allPayments.filter(p => p.client_id === project.id);
+                    project.paidAmount = projectPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+                    let pending = (project.quotation_amount || 0) - project.paidAmount;
+                    project.pendingAmount = pending > 0 ? pending : 0;
+                    project.payments = projectPayments;
+                }
+                
+                renderClientsWithPagination();
+                updateClientSelect();
+            } catch (err) {
+                console.error("Error loading:", err);
+                showToast('Error loading data: ' + err.message, true);
+                renderClientsWithPagination();
+            }
+        }
+
+        function updateClientSelect() {
+            const clientSelect = document.getElementById('clientSelect');
+            if (!clientSelect) return;
+            const clients = groupProjectsByClient(allProjects);
+            let options = '<option value="">Choose a client</option>';
+            for (let client of clients) {
+                options += `<option value="${escapeHtml(client.clientName)}" data-mobile="${escapeHtml(client.mobile)}">${escapeHtml(client.clientName)} (${escapeHtml(client.mobile)})</option>`;
+            }
+            clientSelect.innerHTML = options;
+        }
+
+        function parseAmount(amountStr) {
+            if (!amountStr) return NaN;
+            let value = amountStr.toString().trim().replace(/[₹\s]/g, '');
+            if (!value) return NaN;
+
+            const commaCount = (value.match(/,/g) || []).length;
+            const dotCount = (value.match(/\./g) || []).length;
+
+            if (commaCount > 0 && dotCount > 0) {
+                const lastComma = value.lastIndexOf(',');
+                const lastDot = value.lastIndexOf('.');
+                const decimalSep = lastComma > lastDot ? ',' : '.';
+                const thousandSep = decimalSep === ',' ? '.' : ',';
+                value = value.split(thousandSep).join('').replace(decimalSep, '.');
+                return Number(value);
+            }
+
+            const normalizeSingleSeparator = (separator) => {
+                const parts = value.split(separator);
+                const lastPart = parts[parts.length - 1];
+                if (parts.length > 2 || (lastPart.length === 3 && parts[0].length <= 3)) {
+                    return parts.join('');
+                }
+                return parts.slice(0, -1).join('') + '.' + lastPart;
+            };
+
+            if (commaCount > 0) value = normalizeSingleSeparator(',');
+            else if (dotCount > 0) value = normalizeSingleSeparator('.');
+
+            return Number(value);
+        }
+
+        // client select change updates project dropdown (client total + individual projects)
+        document.getElementById('clientSelect').addEventListener('change', function() {
+            const projectSelect = document.getElementById('projectSelect');
+            const selectedClientName = this.value;
+            
+            if (!selectedClientName) {
+                projectSelect.innerHTML = '<option value="">First select a client</option>';
+                return;
+            }
+            
+            const clientProjects = allProjects.filter(p => p.client_name === selectedClientName);
+            let totalClientPaid = 0;
+            let totalClientQuotation = 0;
+            for (let proj of clientProjects) {
+                totalClientPaid += proj.paidAmount || 0;
+                totalClientQuotation += proj.quotation_amount || 0;
+            }
+            const totalClientPending = totalClientQuotation - totalClientPaid;
+            
+            if (clientProjects.length === 0) {
+                projectSelect.innerHTML = '<option value="">No projects found for this client</option>';
+                return;
+            }
+            
+            let options = `<option value="CLIENT_TOTAL" data-type="client_total" data-total-pending="${totalClientPending}" data-total-paid="${totalClientPaid}" data-total-quote="${totalClientQuotation}" style="background: #eff6ff; font-weight: bold; border-left: 3px solid #10b981;">
+                🏆 CLIENT TOTAL - Paid: ₹${totalClientPaid.toLocaleString()} | Pending: ₹${totalClientPending.toLocaleString()}
+            </option>`;
+            
+            for (let project of clientProjects) {
+                const paid = project.paidAmount || 0;
+                const quotation = project.quotation_amount || 0;
+                const pending = quotation - paid;
+                options += `<option value="PROJECT_${project.id}" 
+                    data-type="project"
+                    data-project-id="${project.id}"
+                    data-project-name="${escapeHtml(project.project_name)}" 
+                    data-quotation="${quotation}" 
+                    data-paid="${paid}" 
+                    data-pending="${pending}">
+                    📁 ${escapeHtml(project.project_name)} - ₹${quotation.toLocaleString()} (Paid: ₹${paid.toLocaleString()} | Pending: ₹${pending.toLocaleString()})
+                </option>`;
+            }
+            projectSelect.innerHTML = options;
+        });
+
+        async function addPayment(paymentData) {
+            try {
+                const { data: clientCheck, error: checkError } = await supabaseClient
+                    .from('clients')
+                    .select('id, client_name, project_name')
+                    .eq('id', paymentData.projectId)
+                    .single();
+                
+                if (checkError || !clientCheck) throw new Error(`Project not found`);
+                
+                const paymentRecord = {
+                    admin_id: currentUser.id,
+                    client_id: paymentData.projectId,
+                    client_name: clientCheck.client_name,
+                    amount: paymentData.amount,
+                    payment_date: paymentData.paymentDate,
+                    notes: `Project: ${clientCheck.project_name}`,
+                    payment_mode: 'cash',
+                    created_at: new Date().toISOString()
+                };
+                
+                const { data, error } = await supabaseClient.from('payments').insert([paymentRecord]).select();
+                if (error) throw error;
+                return data;
+            } catch (err) {
+                showToast('Error: ' + err.message, true);
+                return null;
+            }
+        }
+
+        async function addClientTotalPayment(clientName, amount, paymentDate) {
+            try {
+                const clientProjects = allProjects.filter(p => p.client_name === clientName);
+                const projectsWithPending = [];
+                for (let proj of clientProjects) {
+                    const paid = proj.paidAmount || 0;
+                    const quote = proj.quotation_amount || 0;
+                    const pending = quote - paid;
+                    if (pending > 0) {
+                        projectsWithPending.push({ id: proj.id, name: proj.project_name, pending: pending, paid: paid });
+                    }
+                }
+                if (projectsWithPending.length === 0) throw new Error('No pending payments for this client');
+                
+                let remainingAmount = amount;
+                const paymentsToInsert = [];
+                for (let proj of projectsWithPending) {
+                    if (remainingAmount <= 0) break;
+                    const amountToPay = Math.min(remainingAmount, proj.pending);
+                    if (amountToPay > 0) {
+                        paymentsToInsert.push({
+                            admin_id: currentUser.id,
+                            client_id: proj.id,
+                            client_name: clientName,
+                            amount: amountToPay,
+                            payment_date: paymentDate,
+                            notes: `Client total payment - allocated to ${proj.name}`,
+                            payment_mode: 'cash',
+                            created_at: new Date().toISOString()
+                        });
+                        remainingAmount -= amountToPay;
+                    }
+                }
+                if (remainingAmount > 0.01) {
+                    showToast(`Warning: ₹${remainingAmount.toLocaleString()} couldn't be allocated (exceeds total pending).`, true);
+                    return false;
+                }
+                for (let pay of paymentsToInsert) {
+                    const { error } = await supabaseClient.from('payments').insert([pay]);
+                    if (error) throw error;
+                }
+                return true;
+            } catch (err) {
+                showToast('Error: ' + err.message, true);
+                return false;
+            }
+        }
+
+        function showToast(message, isError = false) {
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            if (isError) toast.classList.add('error');
+            toast.innerHTML = '<i class="fas fa-' + (isError ? 'exclamation-circle' : 'check-circle') + '"></i> ' + message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 4000);
+        }
+        function showConfirmDialog(message, confirmText = 'Delete') {
+            return new Promise(resolve => {
+                const overlay = document.createElement('div');
+                overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:3000;display:flex;align-items:center;justify-content:center;padding:1rem;';
+                const dialog = document.createElement('div');
+                dialog.style.cssText = 'width:min(440px,100%);background:#fff;border-radius:1rem;box-shadow:0 20px 45px rgba(15,23,42,0.22);padding:1.25rem;border:1px solid #e2e8f0;';
+                const title = document.createElement('h3');
+                title.textContent = 'Confirm delete';
+                title.style.cssText = 'font-size:1.05rem;margin-bottom:0.65rem;color:#0f172a;';
+                const text = document.createElement('p');
+                text.textContent = message;
+                text.style.cssText = 'white-space:pre-line;color:#334155;font-size:0.88rem;line-height:1.45;margin-bottom:1rem;';
+                const actions = document.createElement('div');
+                actions.style.cssText = 'display:flex;gap:0.75rem;justify-content:flex-end;';
+                const cancelBtn = document.createElement('button');
+                cancelBtn.textContent = 'Cancel';
+                cancelBtn.style.cssText = 'border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:0.65rem;padding:0.65rem 1rem;cursor:pointer;font-weight:700;';
+                const okBtn = document.createElement('button');
+                okBtn.textContent = confirmText;
+                okBtn.style.cssText = 'border:0;background:#dc2626;color:#fff;border-radius:0.65rem;padding:0.65rem 1rem;cursor:pointer;font-weight:700;';
+                const close = value => { overlay.remove(); resolve(value); };
+                cancelBtn.onclick = () => close(false);
+                okBtn.onclick = () => close(true);
+                overlay.onclick = event => { if (event.target === overlay) close(false); };
+                actions.append(cancelBtn, okBtn);
+                dialog.append(title, text, actions);
+                overlay.appendChild(dialog);
+                document.body.appendChild(overlay);
+            });
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>]/g, function(m) {
+                if (m === '&') return '&amp;';
+                if (m === '<') return '&lt;';
+                if (m === '>') return '&gt;';
+                return m;
+            });
+        }
+
+        function formatDate(dateStr) {
+            return dateStr ? new Date(dateStr).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+        }
+
+        function isProjectOverdue(project) {
+            if (!project.due_date || (project.pendingAmount || 0) <= 0) return false;
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            const due = new Date(project.due_date); due.setHours(0, 0, 0, 0);
+            return due < today;
+        }
+
+        async function deleteClientHandler(clientName, mobile) {
+            const projects = allProjects.filter(p => p.client_name === clientName && p.mobile === mobile);
+            if (projects.length === 0) {
+                showToast('No projects found to delete', true);
+                return;
+            }
+            {
+            const projectIds = projects.map(project => project.id);
+            const totalPending = projects.reduce((sum, project) => {
+                const pending = (project.quotation_amount || 0) - (project.paidAmount || 0);
+                return sum + (pending > 0 ? pending : 0);
+            }, 0);
+            const pendingText = totalPending > 0 ? `\n\nPending amount: Rs.${totalPending.toLocaleString()}` : '';
+            if (!await showConfirmDialog(`Delete client "${clientName}" from Payments and Clients?\n\nThis will permanently delete all ${projects.length} project(s), payments, requirements, chat messages and credentials from DB.${pendingText}\n\nThis action cannot be undone!`)) return;
+            const deleteSteps = [
+                supabaseClient.from('payments').delete().in('client_id', projectIds),
+                supabaseClient.from('project_requirements').delete().in('project_id', projectIds),
+                supabaseClient.from('project_requirements').delete().in('client_id', projectIds),
+                supabaseClient.from('enquiries').delete().in('client_id', projectIds),
+                supabaseClient.from('enquiries').delete().eq('client_mobile', mobile),
+                supabaseClient.from('client_credentials').delete().eq('admin_id', currentUser.id).eq('client_name', clientName).eq('mobile', mobile),
+                supabaseClient.from('clients').delete().eq('admin_id', currentUser.id).eq('client_name', clientName).eq('mobile', mobile)
+            ];
+            try {
+                for (const step of deleteSteps) {
+                    const { error } = await step;
+                    if (error) throw error;
+                }
+                await loadData();
+                showToast(`Deleted "${clientName}" from Payments and Clients`);
+            } catch (err) {
+                console.error('Client full delete failed:', err);
+                showToast('Error deleting client data: ' + err.message, true);
+            }
+            return;
+            }
+            let hasPending = false;
+            let totalPending = 0;
+            let pendingProjects = [];
+            for (let project of projects) {
+                const pending = (project.quotation_amount || 0) - (project.paidAmount || 0);
+                if (pending > 0) {
+                    hasPending = true;
+                    totalPending += pending;
+                    pendingProjects.push({ name: project.project_name, pending: pending });
+                }
+            }
+            if (hasPending) {
+                let pendingList = '';
+                for (let p of pendingProjects) pendingList += `\n• ${p.name}: ₹${p.pending.toLocaleString()}`;
+                showToast(`❌ Cannot delete "${clientName}"!\n\nPending payments:${pendingList}\nTotal Pending: ₹${totalPending.toLocaleString()}\nPlease clear all payments first.`, true);
+                return;
+            }
+            if (!await showConfirmDialog(`Delete client "${clientName}" and all their ${projects.length} project(s), payments, requirements, chat messages and credentials from DB? This action cannot be undone!`)) return;
+            const projectIds = projects.map(project => project.id);
+            const deleteSteps = [
+                supabaseClient.from('payments').delete().in('client_id', projectIds),
+                supabaseClient.from('project_requirements').delete().in('project_id', projectIds),
+                supabaseClient.from('project_requirements').delete().in('client_id', projectIds),
+                supabaseClient.from('enquiries').delete().in('client_id', projectIds),
+                supabaseClient.from('enquiries').delete().eq('client_mobile', mobile),
+                supabaseClient.from('client_credentials').delete().eq('admin_id', currentUser.id).eq('client_name', clientName).eq('mobile', mobile),
+                supabaseClient.from('clients').delete().eq('admin_id', currentUser.id).in('id', projectIds)
+            ];
+            try {
+                for (const step of deleteSteps) {
+                    const { error } = await step;
+                    if (error) throw error;
+                }
+                await loadData();
+                showToast(`Deleted client "${clientName}" and all related DB data`);
+            } catch (err) {
+                console.error('Client full delete failed:', err);
+                showToast('Error deleting client data: ' + err.message, true);
+            }
+        }
+
+        async function deleteProject(projectId, projectName, silent = false) {
+            try {
+                const project = allProjects.find(p => p.id === projectId);
+                if (project) {
+                    const pending = (project.quotation_amount || 0) - (project.paidAmount || 0);
+                    if (pending > 0) {
+                        if(!silent) showToast(`❌ Cannot delete "${projectName}" - Pending payment of ₹${pending.toLocaleString()} exists!`, true);
+                        return false;
+                    }
+                }
+                await supabaseClient.from('payments').delete().eq('client_id', projectId);
+                const { error } = await supabaseClient.from('clients').delete().eq('id', projectId).eq('admin_id', currentUser.id);
+                if (error) throw error;
+                return true;
+            } catch (err) { if(!silent) showToast('Error deleting: ' + err.message, true); return false; }
+        }
+
+        function renderClientsWithPagination() {
+            const clients = groupProjectsByClient(allProjects);
+            const filtered = currentSearchTerm
+                ? clients.filter(c => c.clientName.toLowerCase().includes(currentSearchTerm.toLowerCase()) || c.mobile.includes(currentSearchTerm))
+                : clients;
+            const totalPages = Math.ceil(filtered.length / itemsPerPage);
+            if (totalPages > 0 && currentPage > totalPages) currentPage = totalPages;
+            const paginated = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+            renderClients(paginated);
+            renderPagination(totalPages);
+        }
+
+        function renderClients(clients) {
+            const tbody = document.getElementById('paymentsTableBody');
+            if (!tbody) return;
+            if (clients.length === 0) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:2rem;"><i class="fas fa-users"></i> No clients found</td></tr>'; return; }
+            let html = '';
+            for (let client of clients) {
+                let totalPaid = 0, totalPending = 0;
+                for (let project of client.projects) {
+                    totalPaid += project.paidAmount || 0;
+                    const pending = (project.quotation_amount || 0) - (project.paidAmount || 0);
+                    totalPending += pending > 0 ? pending : 0;
+                }
+                const firstProjectId = client.projects[0] ? client.projects[0].id : '';
+                html += `<tr>
+                    <td class="client-name"><i class="fas fa-user"></i> ${escapeHtml(client.clientName)}</td>
+                    <td><i class="fas fa-phone-alt"></i> ${escapeHtml(client.mobile)}</td>
+                    <td class="total-paid">₹${totalPaid.toLocaleString()}</td>
+                    <td class="pending-amount">₹${totalPending.toLocaleString()}</td>
+                    <td class="actions-col">
+                        <button class="view-btn" onclick="window.location.href='PaymentView.html?id=${firstProjectId}'"><i class="fas fa-eye"></i> View</button>
+                        <button class="delete-client-btn" onclick="deleteClientHandler('${escapeHtml(client.clientName)}', '${escapeHtml(client.mobile)}')"><i class="fas fa-trash-alt"></i> Delete Client</button>
+                    </td>
+                </tr>`;
+            }
+            tbody.innerHTML = html;
+        }
+
+        function renderPagination(totalPages) {
+            const div = document.getElementById('pagination');
+            if (!div) return;
+            if (totalPages <= 1) {
+                div.innerHTML = '';
+                return;
+            }
+            let html = `<button onclick="changePage(1)" ${currentPage === 1 ? 'disabled' : ''}>First</button>`;
+            html += `<button onclick="changePage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>Prev</button>`;
+            for (let i = Math.max(1, currentPage - 1); i <= Math.min(totalPages, currentPage + 1); i++) {
+                html += `<button class="${i === currentPage ? 'active' : ''}" onclick="changePage(${i})">${i}</button>`;
+            }
+            html += `<button onclick="changePage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>Next</button>`;
+            html += `<button onclick="changePage(${totalPages})" ${currentPage === totalPages ? 'disabled' : ''}>Last</button>`;
+            div.innerHTML = html;
+        }
+
+        window.changePage = function(page) {
+            currentPage = page;
+            renderClientsWithPagination();
+        };
+
+        // Event listeners & modals
+        document.getElementById('openAddPayment').onclick = function() {
+            if (allProjects.length === 0) { showToast('Please add clients/projects first', true); return; }
+            document.getElementById('paymentDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('clientSelect').value = '';
+            document.getElementById('projectSelect').innerHTML = '<option value="">First select a client</option>';
+            document.getElementById('paymentModal').style.display = 'flex';
+        };
+        document.getElementById('closePaymentModal').onclick = () => document.getElementById('paymentModal').style.display = 'none';
+        document.getElementById('cancelPayment').onclick = () => document.getElementById('paymentModal').style.display = 'none';
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            currentSearchTerm = e.target.value;
+            currentPage = 1;
+            renderClientsWithPagination();
+        });
+        window.onclick = (e) => { if (e.target.classList && e.target.classList.contains('modal')) e.target.style.display = 'none'; };
+        
+        document.getElementById('paymentForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const clientName = document.getElementById('clientSelect').value;
+            const projectSelect = document.getElementById('projectSelect');
+            const selectedOption = projectSelect.options[projectSelect.selectedIndex];
+            const selectedValue = projectSelect.value;
+            const amount = parseAmount(document.getElementById('paymentAmount').value);
+            const paymentDate = document.getElementById('paymentDate').value;
+            if (!clientName) { showToast('Please select a client', true); return; }
+            if (!selectedValue) { showToast('Please select a project or Client Total', true); return; }
+            if (isNaN(amount) || amount <= 0) { showToast('Enter valid amount', true); return; }
+            if (!paymentDate) { showToast('Select payment date', true); return; }
+            const submitBtn = e.target.querySelector('.btn-save');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.disabled = true; submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+            try {
+                if (selectedValue === 'CLIENT_TOTAL') {
+                    const totalPending = parseFloat(selectedOption.getAttribute('data-total-pending') || '0');
+                    const roundedAmount = Math.round(amount * 100) / 100;
+                    if (roundedAmount > totalPending) { showToast(`❌ Client total pending is ₹${totalPending.toLocaleString()}.`, true); return; }
+                    const success = await addClientTotalPayment(clientName, roundedAmount, paymentDate);
+                    if (success) {
+                        await loadData();
+                        showToast(`✅ ₹${roundedAmount.toLocaleString()} paid towards Client Total!`);
+                        document.getElementById('paymentModal').style.display = 'none';
+                        document.getElementById('paymentForm').reset();
+                        document.getElementById('paymentDate').value = new Date().toISOString().split('T')[0];
+                        document.getElementById('projectSelect').innerHTML = '<option value="">First select a client</option>';
+                        document.getElementById('clientSelect').value = '';
+                    }
+                } else if (selectedValue.startsWith('PROJECT_')) {
+                    const projectId = parseInt(selectedValue.split('_')[1]);
+                    const projectName = selectedOption.getAttribute('data-project-name') || '';
+                    const remainingAmount = parseFloat(selectedOption.getAttribute('data-pending') || 0);
+                    const roundedAmount = Math.round(amount * 100) / 100;
+                    if (roundedAmount > remainingAmount) { showToast(`❌ Only ₹${remainingAmount.toLocaleString()} remaining`, true); return; }
+                    const saved = await addPayment({ projectId, clientName, projectName, amount: roundedAmount, paymentDate });
+                    if (saved) {
+                        await loadData();
+                        showToast(`✅ ₹${roundedAmount.toLocaleString()} added for ${projectName}!`);
+                        document.getElementById('paymentModal').style.display = 'none';
+                        document.getElementById('paymentForm').reset();
+                        document.getElementById('paymentDate').value = new Date().toISOString().split('T')[0];
+                        document.getElementById('projectSelect').innerHTML = '<option value="">First select a client</option>';
+                        document.getElementById('clientSelect').value = '';
+                    }
+                } else { showToast('Invalid selection', true); }
+            } catch (err) { showToast('Error: ' + err.message, true); } 
+            finally { submitBtn.disabled = false; submitBtn.innerHTML = originalText; }
+        });
+        
+        function toggleSidebar() { document.getElementById('sidebar').classList.toggle('closed'); document.getElementById('mainContent').classList.toggle('expanded'); }
+        document.getElementById('sidebarToggle').addEventListener('click', toggleSidebar);
+        if (window.innerWidth <= 768) { document.getElementById('sidebar').classList.add('closed'); document.getElementById('mainContent').classList.add('expanded'); }
+        
+        const profileBtn = document.getElementById('profileBtn'), profileDropdown = document.getElementById('profileDropdown');
+        if (profileBtn) { profileBtn.addEventListener('click', (e) => { e.stopPropagation(); profileDropdown.classList.toggle('show'); }); document.addEventListener('click', (e) => { if (!profileBtn.contains(e.target) && profileDropdown) profileDropdown.classList.remove('show'); }); }
+        document.getElementById('logoutBtn').addEventListener('click', () => { localStorage.removeItem('currentUser'); sessionStorage.removeItem('currentUser'); window.location.href = 'Login.html'; });
+        
+        async function initialize() { if (!checkAuth()) return; await loadData(); document.getElementById('paymentDate').value = new Date().toISOString().split('T')[0]; }
+        initialize();
+    </script>
+</body>
+</html>

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinTrack Pro | Admin Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background: #f5f7fb; 
+            color: #1e293b; 
+            overflow-x: hidden; 
+        }
+        
+        /* FULL WHITE/LIGHT THEME - No dark mode */
+        .sidebar { 
+            background: #ffffff; 
+            border-right: 1px solid #e2e8f0; 
+            box-shadow: 0 0 15px rgba(0,0,0,0.03);
+        }
+        .sidebar-nav a { color: #64748b; }
+        .sidebar-nav a.active { 
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6); 
+            color: white; 
+            box-shadow: 0 4px 12px rgba(59,130,246,0.25);
+        }
+        .sidebar-nav a:hover:not(.active) { background: #f1f5f9; color: #1e293b; transform: translateX(5px); }
+        
+        .stat-card, .chart-card, .recent-section { 
+            background: #ffffff; 
+            border: 1px solid #e9eef3; 
+            border-radius: 1.5rem; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.02);
+        }
+        .stat-value { color: #0f172a; }
+        th { background: #f8fafc; color: #475569; font-weight: 600; }
+        td { border-bottom: 1px solid #edf2f7; color: #334155; }
+        .client-name { color: #0f172a; font-weight: 700; }
+        .welcome-section h1 { 
+            background: linear-gradient(135deg, #0f172a, #3b82f6); 
+            -webkit-background-clip: text; 
+            background-clip: text; 
+            color: transparent; 
+        }
+        .top-bar { background: #ffffff; border-bottom: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
+        .chat-popup { 
+            background: #ffffff; 
+            border: 1px solid #e2e8f0; 
+            box-shadow: 0 20px 35px -10px rgba(0,0,0,0.15);
+        }
+        .chat-message.client { background: #f1f5f9; color: #1e293b; }
+        .chat-message.admin { background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; }
+        .chat-client-item:hover { background: #f8fafc; }
+        .chat-client-item.active { background: #eff6ff; border-left-color: #3b82f6; border-left: 3px solid #3b82f6; }
+        .chat-input-area input { background: #f8fafc; border: 1px solid #e2e8f0; color: #0f172a; }
+        .profile-dropdown { background: #ffffff; border: 1px solid #e2e8f0; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); }
+        .profile-menu-item { color: #334155; }
+        .profile-menu-item:hover { background: #f1f5f9; }
+        .modal-content { background: #ffffff; color: #0f172a; }
+        .form-group input { background: #f8fafc; border: 1px solid #e2e8f0; color: #0f172a; }
+        
+        /* Remove toggle button completely */
+        .theme-toggle { display: none !important; }
+        
+        .sidebar-toggle { background: #ffffff; border: 1px solid #e2e8f0; box-shadow: 0 2px 6px rgba(0,0,0,0.05); color: #3b82f6; }
+        .chat-logo-btn { background: linear-gradient(135deg, #3b82f6, #8b5cf6); box-shadow: 0 8px 20px rgba(59,130,246,0.3); }
+        .btn-primary { background: linear-gradient(135deg, #3b82f6, #8b5cf6); }
+        .stat-icon { background: #eef2ff; color: #3b82f6; }
+        .pending-amount { color: #eab308; font-weight: 600; }
+        .overdue-badge { display: inline-flex; align-items: center; gap: 0.3rem; background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; border-radius: 999px; padding: 0.18rem 0.5rem; font-size: 0.68rem; font-weight: 800; white-space: nowrap; margin-left: 0.4rem; }
+        
+        .sidebar { position: fixed; top: 0; left: 0; width: 280px; height: 100vh; z-index: 200; transition: transform 0.3s ease; transform: translateX(0); }
+        .sidebar.closed { transform: translateX(-280px); }
+        .sidebar-header { padding: 1.5rem; border-bottom: 1px solid #eef2ff; text-align: center; }
+        .sidebar-header .logo-icon { font-size: 2rem; background: linear-gradient(135deg, #3b82f6, #8b5cf6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .sidebar-nav { padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+        .sidebar-nav a { text-decoration: none; font-weight: 600; padding: 0.75rem 1rem; border-radius: 1rem; transition: all 0.3s; display: flex; align-items: center; gap: 0.75rem; }
+        .sidebar-nav a i { width: 24px; }
+        .sidebar-toggle { position: fixed; top: 1rem; left: 1rem; border-radius: 0.75rem; padding: 0.75rem; cursor: pointer; z-index: 210; backdrop-filter: blur(4px); }
+        .main-content { margin-left: 280px; transition: margin-left 0.3s ease; min-height: 100vh; }
+        .main-content.expanded { margin-left: 0; }
+        
+        .chat-logo-btn { position: fixed; bottom: 2rem; left: 1rem; width: 55px; height: 55px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 250; border: none; }
+        .chat-logo-btn:hover { transform: scale(1.08); }
+        .chat-logo-btn i { font-size: 1.8rem; color: white; }
+        .chat-logo-btn .badge { position: absolute; top: -5px; right: -5px; background: #ef4444; color: white; border-radius: 50%; width: 22px; height: 22px; font-size: 0.7rem; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+        
+        .chat-popup { position: fixed; bottom: 90px; left: 20px; width: 380px; height: 520px; border-radius: 1.5rem; z-index: 300; display: none; flex-direction: column; overflow: hidden; animation: slideUp 0.25s ease; }
+        .chat-popup.show { display: flex; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .chat-popup-header { padding: 1rem; background: linear-gradient(135deg, #3b82f6, #8b5cf6); display: flex; justify-content: space-between; align-items: center; color: white; border-radius: 1.5rem 1.5rem 0 0; }
+        .close-chat { background: none; border: none; color: white; font-size: 1.4rem; cursor: pointer; opacity: 0.8; }
+        
+        .chat-client-picker { padding: 0.75rem; border-bottom: 1px solid #eef2ff; background: #ffffff; }
+        .chat-client-picker select {
+            width: 100%;
+            padding: 0.65rem 0.75rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+            color: #0f172a;
+            background: #f8fafc;
+            font-family: inherit;
+            font-weight: 600;
+            outline: none;
+        }
+        .chat-client-picker select:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.1); }
+        .chat-client-list { border-bottom: 1px solid #eef2ff; max-height: 140px; overflow-y: auto; background: #ffffff; }
+        .chat-client-item { padding: 0.8rem; cursor: pointer; transition: all 0.2s; border-bottom: 1px solid #f0f2f5; }
+        .chat-client-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+        .chat-client-name { font-weight: 700; font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem; color: #0f172a; }
+        .chat-client-last { font-size: 0.7rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.2rem; }
+        .delete-chat-btn {
+            width: 28px;
+            height: 28px;
+            border: none;
+            border-radius: 0.5rem;
+            background: #fee2e2;
+            color: #dc2626;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: all 0.2s;
+        }
+        .delete-chat-btn:hover { background: #fecaca; transform: scale(0.96); }
+        .unread-dot { width: 8px; height: 8px; background: #ef4444; border-radius: 50%; display: inline-block; margin-left: 0.5rem; animation: pulse 1s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        
+        .chat-messages-area { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; background: #ffffff; }
+        .chat-message { max-width: 85%; padding: 0.7rem 1rem; border-radius: 1rem; word-wrap: break-word; }
+        .chat-message.client { align-self: flex-start; border-bottom-left-radius: 0.25rem; }
+        .chat-message.admin { align-self: flex-end; border-bottom-right-radius: 0.25rem; }
+        .chat-message .sender { font-size: 0.65rem; opacity: 0.8; margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.3rem; }
+        .chat-message .message-text { font-size: 0.85rem; line-height: 1.4; }
+        .chat-message .time { font-size: 0.55rem; opacity: 0.6; margin-top: 0.25rem; text-align: right; }
+        
+        .chat-input-area { display: flex; gap: 0.5rem; padding: 1rem; border-top: 1px solid #edf2f7; background: #ffffff; }
+        .chat-input-area input { flex: 1; padding: 0.7rem; border-radius: 0.75rem; font-family: inherit; outline: none; transition: 0.2s; }
+        .chat-input-area input:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.1); }
+        .chat-input-area button { padding: 0.7rem 1.2rem; background: linear-gradient(135deg, #3b82f6, #8b5cf6); border: none; border-radius: 0.75rem; color: white; cursor: pointer; transition: 0.2s; }
+        .chat-input-area button:hover { transform: scale(0.96); opacity: 0.9; }
+        
+        .top-bar { position: sticky; top: 0; z-index: 100; padding: 0.75rem 2rem; display: flex; justify-content: flex-end; align-items: center; gap: 1rem; }
+        .profile-container { position: relative; }
+        .profile-btn { display: flex; align-items: center; gap: 0.75rem; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 2rem; padding: 0.4rem 1rem; cursor: pointer; transition: 0.2s; }
+        .profile-btn:hover { background: #eef2ff; }
+        .profile-avatar { width: 32px; height: 32px; background: linear-gradient(135deg, #3b82f6, #8b5cf6); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; color: white; }
+        .profile-dropdown { position: absolute; top: 100%; right: 0; margin-top: 0.5rem; border-radius: 1rem; width: 260px; display: none; z-index: 1000; overflow: hidden; }
+        .profile-dropdown.show { display: block; }
+        .profile-dropdown-header { padding: 1rem; border-bottom: 1px solid #eef2ff; display: flex; align-items: center; gap: 0.75rem; background: #ffffff; }
+        .profile-dropdown-avatar { width: 48px; height: 48px; background: linear-gradient(135deg, #3b82f6, #8b5cf6); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; color: white; }
+        .profile-menu-item { padding: 0.75rem 1rem; display: flex; align-items: center; gap: 0.75rem; cursor: pointer; transition: 0.2s; }
+        .profile-menu-item.logout { color: #ef4444; border-top: 1px solid #eef2ff; }
+        
+        .container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+        .welcome-section { margin-bottom: 2rem; }
+        .welcome-badge { display: inline-flex; align-items: center; gap: 0.5rem; background: #eef2ff; padding: 0.4rem 1rem; border-radius: 2rem; font-size: 0.75rem; color: #3b82f6; margin-bottom: 1rem; font-weight: 600; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
+        .stat-card { padding: 1.5rem; position: relative; overflow: hidden; transition: transform 0.2s, box-shadow 0.2s; }
+        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 12px 25px -10px rgba(0,0,0,0.1); }
+        .stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #3b82f6, #8b5cf6); }
+        .stat-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+        .stat-icon { width: 45px; height: 45px; border-radius: 1rem; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+        .stat-value { font-size: 2.5rem; font-weight: 800; margin-bottom: 0.5rem; }
+        
+        .chart-card, .recent-section { padding: 1.5rem; margin-bottom: 1.5rem; }
+        .chart-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem; color: #0f172a; }
+        canvas { max-height: 350px; width: 100%; }
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; padding: 1rem; font-weight: 600; }
+        td { padding: 1rem; }
+        .view-all-btn { background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; padding: 0.6rem 1.2rem; border-radius: 1rem; text-decoration: none; font-size: 0.875rem; display: inline-flex; align-items: center; gap: 0.5rem; border: none; cursor: pointer; transition: 0.2s; }
+        .view-all-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; }
+        .section-header h2 { font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; color: #0f172a; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); backdrop-filter: blur(6px); z-index: 500; align-items: center; justify-content: center; }
+        .modal-content { border-radius: 1.5rem; max-width: 500px; width: 90%; padding: 1.5rem; box-shadow: 0 25px 40px -12px rgba(0,0,0,0.2); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+        .close-modal { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #94a3b8; }
+        .form-group { margin-bottom: 1rem; }
+        .form-group input { width: 100%; padding: 0.75rem; border-radius: 0.75rem; outline: none; transition: 0.2s; }
+        .form-group input:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.1); }
+        .modal-footer { display: flex; gap: 1rem; margin-top: 1.5rem; }
+        .btn-primary { padding: 0.75rem; border-radius: 0.75rem; border: none; cursor: pointer; flex: 1; font-weight: 600; }
+        .btn-secondary { background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; padding: 0.75rem; border-radius: 0.75rem; cursor: pointer; flex: 1; font-weight: 500; }
+        .btn-danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: white; padding: 0.75rem; border-radius: 0.75rem; border: none; cursor: pointer; flex: 1; font-weight: 600; }
+        .toast { position: fixed; bottom: 20px; right: 20px; background: #10b981; color: white; padding: 1rem 1.5rem; border-radius: 0.75rem; z-index: 2000; animation: slideIn 0.3s ease; box-shadow: 0 5px 12px rgba(0,0,0,0.15); }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @media (max-width: 768px) { .container { padding: 1rem; } .main-content { margin-left: 0; } .chat-popup { width: 90%; left: 5%; right: 5%; bottom: 80px; } }
+    </style>
+</head>
+<body>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header"><i class="fas fa-chart-line logo-icon" style="font-size: 2rem;"></i></div>
+        <div class="sidebar-nav">
+            <a href="#" class="active"><i class="fas fa-tachometer-alt"></i><span>Dashboard</span></a>
+            <a href="Clients.html"><i class="fas fa-users"></i><span>Clients</span></a>
+            <a href="Payments.html"><i class="fas fa-credit-card"></i><span>Payments</span></a>
+            <a href="report.html"><i class="fas fa-file-invoice"></i><span>Reports</span></a>
+            
+        </div>
+    </div>
+    
+    <button class="chat-logo-btn" id="chatLogoBtn">
+        <i class="fas fa-comment-dots"></i>
+        <span class="badge" id="chatUnreadBadge" style="display: none;">0</span>
+    </button>
+    
+    <div class="chat-popup" id="chatPopup">
+        <div class="chat-popup-header">
+            <h4><i class="fas fa-comments"></i> Client Inquiries</h4>
+            <button class="close-chat" id="closeChatBtn">&times;</button>
+        </div>
+        <div class="chat-client-picker">
+            <select id="chatClientSelect">
+                <option value="">Select client to message...</option>
+            </select>
+        </div>
+        <div class="chat-client-list" id="chatClientList"></div>
+        <div class="chat-messages-area" id="chatMessagesArea">
+            <div style="text-align: center; padding: 2rem; color: #64748b;"><i class="fas fa-comments" style="font-size: 2rem; margin-bottom: 0.5rem;"></i><p>Select a client to start chatting</p></div>
+        </div>
+        <div class="chat-input-area" id="chatInputArea" style="display: none;">
+            <input type="text" id="chatMessageInput" placeholder="Type your reply..." onkeypress="if(event.key==='Enter') sendAdminReply()">
+            <button onclick="sendAdminReply()"><i class="fas fa-paper-plane"></i></button>
+        </div>
+    </div>
+    
+    <button class="sidebar-toggle" id="sidebarToggle"><i class="fas fa-bars"></i></button>
+    
+    <div class="main-content" id="mainContent">
+        <div class="top-bar">
+            <div class="profile-container">
+                <div class="profile-btn" id="profileBtn">
+                    <div class="profile-avatar" id="profileAvatar">A</div>
+                    <span class="profile-name" id="profileName">Admin</span>
+                    <i class="fas fa-chevron-down"></i>
+                </div>
+                <div class="profile-dropdown" id="profileDropdown">
+                    <div class="profile-dropdown-header">
+                        <div class="profile-dropdown-avatar" id="dropdownAvatar">A</div>
+                        <div class="profile-dropdown-info"><h4 id="dropdownName">Admin</h4><p id="dropdownEmail">admin@fintrackpro.com</p></div>
+                    </div>
+                    <div class="profile-menu-item" id="editProfileBtn"><i class="fas fa-user-edit"></i><span>Edit Profile</span></div>
+                    <div class="profile-menu-item" id="deleteAccountBtn"><i class="fas fa-trash-alt"></i><span>Delete Account</span></div>
+                    <div class="profile-menu-item logout" id="logoutBtn"><i class="fas fa-sign-out-alt"></i><span>Logout</span></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="container">
+            <div id="adminDashboardView">
+                <div class="welcome-section"><div class="welcome-badge"><i class="fas fa-chart-line"></i> REAL-TIME ANALYTICS</div><h1>Welcome back, <span id="welcomeName">Admin</span></h1><p>Track your business performance, manage clients, and monitor payments</p></div>
+                <div class="stats-grid"><div class="stat-card"><div class="stat-header"><h3>Total Clients</h3><div class="stat-icon"><i class="fas fa-users"></i></div></div><div class="stat-value" id="totalClients">0</div></div>
+                <div class="stat-card"><div class="stat-header"><h3>Total Revenue</h3><div class="stat-icon"><i class="fas fa-chart-line"></i></div></div><div class="stat-value" id="totalRevenue">₹0</div></div>
+                <div class="stat-card"><div class="stat-header"><h3>Pending Amount</h3><div class="stat-icon"><i class="fas fa-clock"></i></div></div><div class="stat-value" id="pendingAmount">₹0</div></div></div>
+                <div class="chart-card"><div class="chart-title"><i class="fas fa-chart-bar"></i> Pending Amount by Client</div><canvas id="pendingChart"></canvas></div>
+                <div class="recent-section"><div class="section-header"><h2><i class="fas fa-history"></i> Recent Clients</h2><a href="Clients.html" class="view-all-btn">View All Clients <i class="fas fa-arrow-right"></i></a></div><div class="table-wrapper"><table><thead><tr><th>Client Name</th><th>Project</th><th>Phone Number</th><th>Pending Amount</th><th>Date</th></tr></thead><tbody id="recentClientsBody"></tbody></table></div></div>
+            </div>
+            <div id="clientDashboardView" style="display: none;"><div class="welcome-section"><div class="welcome-badge"><i class="fas fa-user-circle"></i> CLIENT DASHBOARD</div><h1>Client Dashboard: <span id="clientDashboardName"></span></h1></div><div id="clientDashboardContent"></div><button class="view-all-btn" id="downloadClientReportBtn"><i class="fas fa-download"></i> Download Report</button></div>
+        </div>
+    </div>
+
+    <div id="editProfileModal" class="modal"><div class="modal-content"><div class="modal-header"><h3>Edit Profile</h3><button class="close-modal" id="closeEditModal">&times;</button></div><form id="editProfileForm"><div class="form-group"><input type="text" id="editName" placeholder="Full Name" required></div><div class="form-group"><input type="email" id="editEmail" placeholder="Email" required></div><div class="form-group"><input type="tel" id="editMobile" placeholder="Mobile"></div><div class="form-group"><input type="password" id="editPassword" placeholder="New Password (optional)"></div><div class="modal-footer"><button type="button" class="btn-secondary" id="cancelEditBtn">Cancel</button><button type="submit" class="btn-primary">Save</button></div></form></div></div>
+    <div id="deleteConfirmModal" class="modal"><div class="modal-content"><div class="modal-header"><h3>Delete Account</h3><button class="close-modal" id="closeDeleteModal">&times;</button></div><p>Are you sure you want to delete your admin account?</p><div class="modal-footer"><button class="btn-secondary" id="cancelDeleteBtn">Cancel</button><button class="btn-danger" id="confirmDeleteBtn">Delete</button></div></div></div>
+
+    <script>
+        const supabaseUrl = 'https://qgxuifytedouxhigfxfw.supabase.co';
+        const supabaseKey = 'sb_publishable_RUIm4K2_ERU0DSht6rmZQQ_pXCRglp-';
+        let supabaseClient = null;
+        let currentUser = null;
+        if (typeof supabase !== 'undefined' && supabase.createClient) { supabaseClient = supabase.createClient(supabaseUrl, supabaseKey); }
+        
+        let clients = [], payments = [], inquiries = [], clientNamesMap = new Map();
+        let currentSelectedClient = null;
+        let adminProfile = { id: null, name: "Admin", email: "", mobile: "" };
+        let pendingChart = null;
+        let chatChannel = null;
+        
+        function checkAuth() { 
+            const storedUser = localStorage.getItem('currentUser') || sessionStorage.getItem('currentUser'); 
+            if (!storedUser) { window.location.href = 'Login.html'; return false; } 
+            try { currentUser = JSON.parse(storedUser); return true; } catch(e) { window.location.href = 'Login.html'; return false; }
+        }
+        
+        async function loadClientNames() {
+            if (!supabaseClient) return;
+            try {
+                const { data } = await supabaseClient.from('clients').select('id, client_name, email, mobile');
+                if (data) { clientNamesMap.clear(); data.forEach(client => { if(client.email) clientNamesMap.set(client.email, client.client_name); if(client.mobile) clientNamesMap.set(client.mobile, client.client_name); clientNamesMap.set(client.id, client.client_name); }); }
+            } catch(err) { console.error(err); }
+        }
+        
+        async function loadInquiries() {
+            if (!supabaseClient) return;
+            try {
+                const { data } = await supabaseClient.from('enquiries').select('*').order('created_at', { ascending: false });
+                if (data) inquiries = data;
+                await renderChatClientList();
+                if (currentSelectedClient) renderChatMessages();
+                updateUnreadBadge();
+            } catch(err) { console.error(err); }
+        }
+        
+        function updateUnreadBadge() {
+            const unreadCount = inquiries.filter(i => i.is_read === false && i.sender !== 'admin').length;
+            const badge = document.getElementById('chatUnreadBadge');
+            if (unreadCount > 0) { badge.style.display = 'flex'; badge.innerText = unreadCount; }
+            else { badge.style.display = 'none'; }
+        }
+        
+        async function getUniqueClients() {
+            const clientMap = new Map();
+            for (const i of inquiries) {
+                let clientId = i.client_id;
+                let mobile = i.client_mobile;
+                let name = i.client_name;
+                if (!clientId && mobile) {
+                    const { data } = await supabaseClient.from('clients').select('id, client_name').eq('mobile', mobile).maybeSingle();
+                    if (data) { clientId = data.id; name = data.client_name; }
+                }
+                const identifier = clientId ? clientId.toString() : mobile;
+                if (!clientMap.has(identifier)) {
+                    clientMap.set(identifier, {
+                        client_id: clientId,
+                        mobile: mobile,
+                        name: name || getClientName(null, mobile, 'Client'),
+                        unreadCount: inquiries.filter(x => (x.client_id === clientId || x.client_mobile === mobile) && !x.is_read && x.sender !== 'admin').length,
+                        lastMessage: i.message,
+                        lastTime: i.created_at
+                    });
+                }
+            }
+            return Array.from(clientMap.values()).sort((a,b) => new Date(b.lastTime) - new Date(a.lastTime));
+        }
+        
+        function getClientName(email, mobile, fallbackName) { return (email && clientNamesMap.get(email)) || (mobile && clientNamesMap.get(mobile)) || fallbackName || 'Client'; }
+
+        function getUniqueClientOptions() {
+            const clientMap = new Map();
+            clients.forEach(client => {
+                const key = client.mobile || client.id;
+                if (!key || clientMap.has(key)) return;
+                clientMap.set(key, {
+                    client_id: client.id,
+                    mobile: client.mobile || '',
+                    name: client.client_name || 'Client'
+                });
+            });
+            return Array.from(clientMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+        }
+
+        function updateChatClientSelect() {
+            const select = document.getElementById('chatClientSelect');
+            if (!select) return;
+            const selectedValue = select.value;
+            let options = '<option value="">Select client to message...</option>';
+            getUniqueClientOptions().forEach(client => {
+                const value = `${client.client_id}|${client.mobile}`;
+                options += `<option value="${escapeHtml(value)}">${escapeHtml(client.name)}${client.mobile ? ' (' + escapeHtml(client.mobile) + ')' : ''}</option>`;
+            });
+            select.innerHTML = options;
+            select.value = selectedValue;
+        }
+        
+        async function renderChatClientList() {
+            const container = document.getElementById('chatClientList');
+            if (!container) return;
+            const clients_list = await getUniqueClients();
+            if (clients_list.length === 0) { container.innerHTML = '<div style="padding: 1rem; text-align: center; color: #64748b;">No inquiries yet</div>'; return; }
+            container.innerHTML = clients_list.map(c => `<div class="chat-client-item ${currentSelectedClient?.client_id === c.client_id && currentSelectedClient?.mobile === c.mobile ? 'active' : ''}" onclick="selectChatClient('${c.client_id || ''}', '${c.mobile || ''}')"><div class="chat-client-top"><div class="chat-client-name"><i class="fas fa-user-circle"></i><span>${escapeHtml(c.name)}</span>${c.unreadCount > 0 ? '<span class="unread-dot"></span>' : ''}</div><button class="delete-chat-btn" title="Delete chat history" onclick="deleteChatHistory(event, '${c.client_id || ''}', '${escapeHtml(c.mobile || '')}')"><i class="fas fa-trash-alt"></i></button></div><div class="chat-client-last">${escapeHtml(c.lastMessage?.substring(0,50) || '')}${c.lastMessage?.length > 50 ? '...' : ''}</div></div>`).join('');
+        }
+        
+        window.selectChatClient = async function(clientId, mobile) {
+            const clients_list = await getUniqueClients();
+            let clientInfo = clients_list.find(c => (clientId && c.client_id == clientId) || (mobile && c.mobile === mobile));
+            if (!clientInfo && mobile) {
+                const { data } = await supabaseClient.from('clients').select('id, client_name').eq('mobile', mobile).maybeSingle();
+                if (data) clientInfo = { client_id: data.id, mobile, name: data.client_name, unreadCount: 0, lastMessage: '', lastTime: new Date() };
+            }
+            if (!clientInfo && clientId) {
+                const client = clients.find(c => String(c.id) === String(clientId));
+                if (client) clientInfo = { client_id: client.id, mobile: client.mobile || mobile, name: client.client_name, unreadCount: 0, lastMessage: '', lastTime: new Date() };
+            }
+            if (!clientInfo) return;
+            currentSelectedClient = clientInfo;
+            const select = document.getElementById('chatClientSelect');
+            if (select) select.value = `${clientInfo.client_id || ''}|${clientInfo.mobile || ''}`;
+            await renderChatClientList();
+            renderChatMessages();
+            document.getElementById('chatInputArea').style.display = 'flex';
+            await markAsRead(clientInfo);
+        };
+
+        window.deleteChatHistory = async function(event, clientId, mobile) {
+            event.stopPropagation();
+            if (!supabaseClient) return;
+            const targetClient = (await getUniqueClients()).find(c => (clientId && String(c.client_id) === String(clientId)) || (mobile && c.mobile === mobile));
+            const clientName = targetClient?.name || 'this client';
+            if (!await showConfirmDialog(`Delete chat history for "${clientName}"? This will remove it from DB.`, 'Delete')) return;
+
+            try {
+                const deleteSteps = [];
+                if (clientId) deleteSteps.push(supabaseClient.from('enquiries').delete().eq('client_id', clientId));
+                if (mobile) deleteSteps.push(supabaseClient.from('enquiries').delete().eq('client_mobile', mobile));
+
+                for (const step of deleteSteps) {
+                    const { error } = await step;
+                    if (error) throw error;
+                }
+
+                inquiries = inquiries.filter(i => {
+                    const sameId = clientId && String(i.client_id) === String(clientId);
+                    const sameMobile = mobile && i.client_mobile === mobile;
+                    return !sameId && !sameMobile;
+                });
+
+                const deletingSelected = currentSelectedClient && (
+                    (clientId && String(currentSelectedClient.client_id) === String(clientId)) ||
+                    (mobile && currentSelectedClient.mobile === mobile)
+                );
+                if (deletingSelected) {
+                    currentSelectedClient = null;
+                    document.getElementById('chatInputArea').style.display = 'none';
+                    renderChatMessages();
+                }
+
+                await renderChatClientList();
+                updateUnreadBadge();
+                showToast(`Chat history deleted for ${clientName}`);
+            } catch (err) {
+                console.error('Chat delete failed:', err);
+                showToast('Failed to delete chat history: ' + err.message, true);
+            }
+        };
+        
+        async function markAsRead(clientInfo) {
+            if (!supabaseClient) return;
+            if (clientInfo.client_id) await supabaseClient.from('enquiries').update({ is_read: true }).eq('is_read', false).eq('sender', 'client').eq('client_id', clientInfo.client_id);
+            else if (clientInfo.mobile) await supabaseClient.from('enquiries').update({ is_read: true }).eq('is_read', false).eq('sender', 'client').eq('client_mobile', clientInfo.mobile);
+            inquiries.forEach(i => { if ((i.client_id === clientInfo.client_id || i.client_mobile === clientInfo.mobile) && i.sender !== 'admin') i.is_read = true; });
+            await renderChatClientList(); updateUnreadBadge();
+        }
+        
+        function renderChatMessages() {
+            const container = document.getElementById('chatMessagesArea');
+            if (!currentSelectedClient) { container.innerHTML = '<div style="text-align: center; padding: 2rem; color: #64748b;"><i class="fas fa-comments" style="font-size: 2rem;"></i><p>Select a client to start chatting</p></div>'; return; }
+            let clientMessages = [];
+            if (currentSelectedClient.client_id) clientMessages = inquiries.filter(i => i.client_id === currentSelectedClient.client_id).sort((a,b) => new Date(a.created_at) - new Date(b.created_at));
+            else if (currentSelectedClient.mobile) clientMessages = inquiries.filter(i => i.client_mobile === currentSelectedClient.mobile).sort((a,b) => new Date(a.created_at) - new Date(b.created_at));
+            if (clientMessages.length === 0) { container.innerHTML = '<div style="text-align: center; padding: 2rem; color: #64748b;">No messages yet</div>'; return; }
+            container.innerHTML = clientMessages.map(msg => `<div class="chat-message ${msg.sender === 'admin' ? 'admin' : 'client'}"><div class="sender">${msg.sender === 'admin' ? '<i class="fas fa-user-shield"></i> Admin' : '<i class="fas fa-user"></i> ' + escapeHtml(currentSelectedClient.name)}</div><div class="message-text">${escapeHtml(msg.message)}</div><div class="time">${new Date(msg.created_at).toLocaleString()}</div></div>`).join('');
+            container.scrollTop = container.scrollHeight;
+        }
+        
+        // FIXED: Admin reply function with proper real-time broadcast support
+        window.sendAdminReply = async function() {
+            const input = document.getElementById('chatMessageInput');
+            const message = input.value.trim();
+            if (!currentSelectedClient) { showToast("Please select a client first", true); return; }
+            if (!message) { showToast("Please type a message", true); return; }
+            try {
+                let finalClientId = currentSelectedClient.client_id;
+                let finalClientName = currentSelectedClient.name;
+                let finalMobile = currentSelectedClient.mobile;
+                if (!finalClientId && finalMobile) {
+                    const { data } = await supabaseClient.from('clients').select('id, client_name').eq('mobile', finalMobile).maybeSingle();
+                    if (data) { finalClientId = data.id; finalClientName = data.client_name; }
+                }
+                if (!finalMobile && finalClientId) {
+                    const client = clients.find(c => String(c.id) === String(finalClientId));
+                    if (client) finalMobile = client.mobile || '';
+                }
+                const now = new Date().toISOString();
+                const insertData = { 
+                    client_name: finalClientName || currentSelectedClient.name, 
+                    client_mobile: finalMobile, 
+                    client_id: finalClientId || null, 
+                    message: message, 
+                    sender: 'admin', 
+                    is_read: true, 
+                    status: 'replied', 
+                    created_at: now 
+                };
+                const { error, data: inserted } = await supabaseClient.from('enquiries').insert([insertData]).select();
+                if (error) throw error;
+                input.value = '';
+                // Refresh local inquiries and UI
+                await loadInquiries();
+                renderChatMessages();
+                showToast('Reply sent successfully! Client will see it instantly.', false);
+                if (currentSelectedClient) { currentSelectedClient.lastMessage = message; currentSelectedClient.lastTime = now; await renderChatClientList(); }
+            } catch(err) { console.error('Send error:', err); showToast('Error sending reply: ' + err.message, true); }
+        };
+        
+        // Enhanced realtime subscription that also triggers re-fetch for client dashboard
+        function setupRealtimeChat() {
+            if (!supabaseClient) return;
+            if (chatChannel) supabaseClient.removeChannel(chatChannel);
+            chatChannel = supabaseClient.channel('enquiries-realtime')
+                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'enquiries' }, async (payload) => {
+                    // Refresh the inquiries list
+                    await loadInquiries();
+                    if (payload.new.sender === 'client') {
+                        showToast(`📩 New message from ${payload.new.client_name || 'Client'}`, false);
+                    } else if (payload.new.sender === 'admin') {
+                        // For admin messages, we also show a subtle notification
+                        if (currentSelectedClient && 
+                            ((currentSelectedClient.client_id && currentSelectedClient.client_id === payload.new.client_id) ||
+                             (currentSelectedClient.mobile && currentSelectedClient.mobile === payload.new.client_mobile))) {
+                            renderChatMessages();
+                        }
+                    }
+                    // Always refresh unread badge and client list
+                    updateUnreadBadge();
+                    await renderChatClientList();
+                    if (currentSelectedClient) renderChatMessages();
+                })
+                .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'enquiries' }, async () => { 
+                    await loadInquiries(); 
+                    if (currentSelectedClient) renderChatMessages();
+                    updateUnreadBadge();
+                    await renderChatClientList();
+                })
+                .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'enquiries' }, async () => {
+                    await loadInquiries();
+                    if (currentSelectedClient) renderChatMessages();
+                    updateUnreadBadge();
+                    await renderChatClientList();
+                })
+                .subscribe();
+        }
+        
+        async function loadClientsFromSupabase() { if (supabaseClient) { const { data } = await supabaseClient.from('clients').select('*').order('created_at', { ascending: false }); if (data) { clients = data; updateChatClientSelect(); } } }
+        async function loadPaymentsFromSupabase() { if (supabaseClient) { const { data } = await supabaseClient.from('payments').select('*'); if (data) payments = data; } }
+        async function loadAdminProfile() { if (supabaseClient && currentUser) { const { data } = await supabaseClient.from('admin_users').select('*').eq('id', currentUser.id).maybeSingle(); if (data) { adminProfile = data; updateProfileUI(); } } }
+        function updateProfileUI() { const initial = (adminProfile.full_name || "A").charAt(0).toUpperCase(); document.getElementById('profileAvatar').innerText = initial; document.getElementById('dropdownAvatar').innerText = initial; document.getElementById('profileName').innerText = adminProfile.full_name || "Admin"; document.getElementById('dropdownName').innerText = adminProfile.full_name || "Admin"; document.getElementById('dropdownEmail').innerText = adminProfile.email || ""; document.getElementById('welcomeName').innerText = adminProfile.full_name || "Admin"; }
+        function getTotalPayments() { return payments.reduce((s,p) => s + (p.amount || 0), 0); }
+        function getPendingAmount() { let pending = 0; clients.forEach(c => { const paid = payments.filter(p => p.client_id === c.id).reduce((s,p) => s + (p.amount || 0), 0); pending += Math.max((c.quotation_amount || 0) - paid, 0); }); return pending; }
+        function getClientPendingAmount(clientId) { const paid = payments.filter(p => p.client_id === clientId).reduce((s,p) => s + (p.amount || 0), 0); const client = clients.find(c => c.id === clientId); return Math.max((client?.quotation_amount || 0) - paid, 0); }
+        function isProjectOverdue(project) { if (!project?.due_date || getClientPendingAmount(project.id) <= 0) return false; const today = new Date(); today.setHours(0,0,0,0); const due = new Date(project.due_date); due.setHours(0,0,0,0); return due < today; }
+        function getGroupedPendingByClient() { const clientMap = new Map(); for (const client of clients) { const paid = payments.filter(p => p.client_id === client.id).reduce((s,p) => s + (p.amount || 0), 0); const pending = Math.max((client.quotation_amount || 0) - paid, 0); if (pending > 0) clientMap.set(client.client_name, (clientMap.get(client.client_name) || 0) + pending); } return Array.from(clientMap.entries()).sort((a,b) => b[1] - a[1]); }
+        function updateChart() { const data = getGroupedPendingByClient(); const ctx = document.getElementById('pendingChart').getContext('2d'); if (pendingChart) pendingChart.destroy(); if (data.length === 0) { document.getElementById('pendingChart').style.display = 'none'; const parent = document.getElementById('pendingChart').parentElement; if (!parent.querySelector('.no-data-message')) { const noDataMsg = document.createElement('div'); noDataMsg.className = 'no-data-message'; noDataMsg.style.textAlign = 'center'; noDataMsg.style.padding = '2rem'; noDataMsg.innerHTML = '<i class="fas fa-check-circle" style="font-size: 2rem; margin-bottom: 0.5rem; display: block;"></i>No pending payments! 🎉'; parent.appendChild(noDataMsg); } return; } document.getElementById('pendingChart').style.display = 'block'; const noDataMsg = document.querySelector('.no-data-message'); if (noDataMsg) noDataMsg.remove(); pendingChart = new Chart(ctx, { type: 'bar', data: { labels: data.map(d => d[0].length > 15 ? d[0].slice(0,12)+'...' : d[0]), datasets: [{ label: 'Pending (₹)', data: data.map(d => d[1]), backgroundColor: '#f59e0b', borderRadius: 8 }] }, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: '#334155' } }, tooltip: { callbacks: { label: ctx => '₹' + ctx.raw.toLocaleString() } } }, scales: { y: { ticks: { color: '#475569' }, title: { display: true, text: 'Amount (₹)', color: '#475569' } }, x: { ticks: { color: '#475569' }, title: { display: true, text: 'Client Name', color: '#475569' } } } } }); }
+        function updateDashboard() { document.getElementById('totalClients').innerText = clients.length; document.getElementById('totalRevenue').innerText = '₹' + getTotalPayments().toLocaleString(); document.getElementById('pendingAmount').innerText = '₹' + getPendingAmount().toLocaleString(); const recent = clients.slice(0,5); document.getElementById('recentClientsBody').innerHTML = recent.map(c => { const overdueBadge = isProjectOverdue(c) ? '<span class="overdue-badge"><i class="fas fa-calendar-times"></i> Overdue</span>' : ''; return `<tr><td class="client-name">${escapeHtml(c.client_name)}${overdueBadge}</td><td>${escapeHtml(c.project_name)}</td><td>${escapeHtml(c.mobile)}</td><td class="pending-amount">₹${getClientPendingAmount(c.id).toLocaleString()}</td><td>${new Date(c.created_at || c.project_date).toLocaleDateString()}</td></tr>`; }).join(''); updateChart(); }
+        function showToast(msg, isErr = false) { const t = document.createElement('div'); t.className = 'toast'; t.style.background = isErr ? '#ef4444' : '#10b981'; t.innerHTML = `<i class="fas fa-${isErr ? 'exclamation' : 'check'}-circle"></i> ${msg}`; document.body.appendChild(t); setTimeout(() => t.remove(), 3000); }
+        function showConfirmDialog(message, confirmText = 'OK') {
+            return new Promise(resolve => {
+                const overlay = document.createElement('div');
+                overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:5000;display:flex;align-items:center;justify-content:center;padding:1rem;';
+                const dialog = document.createElement('div');
+                dialog.style.cssText = 'width:min(420px,100%);background:#fff;border-radius:1rem;box-shadow:0 20px 45px rgba(15,23,42,0.22);padding:1.25rem;border:1px solid #e2e8f0;';
+                const title = document.createElement('h3');
+                title.textContent = 'Confirm action';
+                title.style.cssText = 'font-size:1.05rem;margin-bottom:0.65rem;color:#0f172a;';
+                const text = document.createElement('p');
+                text.textContent = message;
+                text.style.cssText = 'white-space:pre-line;color:#334155;font-size:0.88rem;line-height:1.45;margin-bottom:1rem;';
+                const actions = document.createElement('div');
+                actions.style.cssText = 'display:flex;gap:0.75rem;justify-content:flex-end;';
+                const cancelBtn = document.createElement('button');
+                cancelBtn.textContent = 'Cancel';
+                cancelBtn.style.cssText = 'border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:0.65rem;padding:0.65rem 1rem;cursor:pointer;font-weight:700;';
+                const okBtn = document.createElement('button');
+                okBtn.textContent = confirmText;
+                okBtn.style.cssText = 'border:0;background:#dc2626;color:#fff;border-radius:0.65rem;padding:0.65rem 1rem;cursor:pointer;font-weight:700;';
+                const close = value => { overlay.remove(); resolve(value); };
+                cancelBtn.onclick = () => close(false);
+                okBtn.onclick = () => close(true);
+                overlay.onclick = event => { if (event.target === overlay) close(false); };
+                actions.append(cancelBtn, okBtn);
+                dialog.append(title, text, actions);
+                overlay.appendChild(dialog);
+                document.body.appendChild(overlay);
+            });
+        }
+        function escapeHtml(str) { if (!str) return ''; return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[m]); }
+        
+        document.getElementById('chatLogoBtn').addEventListener('click', () => document.getElementById('chatPopup').classList.toggle('show'));
+        document.getElementById('closeChatBtn').addEventListener('click', () => document.getElementById('chatPopup').classList.remove('show'));
+        document.getElementById('chatClientSelect').addEventListener('change', (e) => {
+            const [clientId, mobile] = e.target.value.split('|');
+            if (!clientId && !mobile) return;
+            selectChatClient(clientId, mobile);
+        });
+        document.getElementById('sidebarToggle').addEventListener('click', () => { document.getElementById('sidebar').classList.toggle('closed'); document.getElementById('mainContent').classList.toggle('expanded'); });
+        document.getElementById('profileBtn').addEventListener('click', (e) => { e.stopPropagation(); document.getElementById('profileDropdown').classList.toggle('show'); });
+        document.addEventListener('click', (e) => { if (!document.getElementById('profileBtn').contains(e.target)) document.getElementById('profileDropdown').classList.remove('show'); });
+        
+        document.getElementById('editProfileBtn').addEventListener('click', () => { document.getElementById('editName').value = adminProfile.full_name || ''; document.getElementById('editEmail').value = adminProfile.email || ''; document.getElementById('editMobile').value = adminProfile.mobile || ''; document.getElementById('editProfileModal').style.display = 'flex'; });
+        document.getElementById('closeEditModal').addEventListener('click', () => document.getElementById('editProfileModal').style.display = 'none');
+        document.getElementById('cancelEditBtn').addEventListener('click', () => document.getElementById('editProfileModal').style.display = 'none');
+        document.getElementById('editProfileForm').addEventListener('submit', async (e) => { e.preventDefault(); const updates = { full_name: document.getElementById('editName').value, email: document.getElementById('editEmail').value, mobile: document.getElementById('editMobile').value }; if (document.getElementById('editPassword').value) updates.password = document.getElementById('editPassword').value; await supabaseClient.from('admin_users').update(updates).eq('id', adminProfile.id); Object.assign(adminProfile, updates); if (updates.full_name) adminProfile.name = updates.full_name; updateProfileUI(); showToast('Profile updated'); document.getElementById('editProfileModal').style.display = 'none'; });
+        document.getElementById('deleteAccountBtn').addEventListener('click', () => document.getElementById('deleteConfirmModal').style.display = 'flex');
+        document.getElementById('closeDeleteModal').addEventListener('click', () => document.getElementById('deleteConfirmModal').style.display = 'none');
+        document.getElementById('cancelDeleteBtn').addEventListener('click', () => document.getElementById('deleteConfirmModal').style.display = 'none');
+        document.getElementById('confirmDeleteBtn').addEventListener('click', async () => { await supabaseClient.from('admin_users').delete().eq('id', adminProfile.id); localStorage.clear(); sessionStorage.clear(); showToast('Account deleted'); setTimeout(() => window.location.href = 'Login.html', 1500); });
+        document.getElementById('logoutBtn').addEventListener('click', () => { localStorage.clear(); sessionStorage.clear(); window.location.href = 'Login.html'; });
+        
+        async function initialize() { if (!checkAuth()) return; await loadAdminProfile(); await loadClientNames(); await loadClientsFromSupabase(); await loadPaymentsFromSupabase(); await loadInquiries(); setupRealtimeChat(); updateDashboard(); }
+        initialize();
+    </script>
+</body>
+</html>

@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment History | FinTrack Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #f5f7fb;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --muted: #64748b;
+            --blue: #3b82f6;
+            --indigo: #6366f1;
+            --green: #059669;
+            --amber: #d97706;
+            --shadow: 0 16px 35px rgba(15, 23, 42, 0.07);
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            min-height: 100vh;
+            background:
+                radial-gradient(circle at top left, rgba(59, 130, 246, 0.08), transparent 30rem),
+                linear-gradient(180deg, #ffffff 0%, var(--bg) 34%);
+            color: var(--text);
+        }
+
+        .container {
+            min-height: 100vh;
+            width: min(1180px, calc(100% - 32px));
+            margin: 0 auto;
+            padding: 1.5rem 0 2rem;
+        }
+
+        .header {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 1.25rem;
+            padding: 1.35rem;
+            margin-bottom: 1.25rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            box-shadow: var(--shadow);
+        }
+
+        .header-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            color: var(--blue);
+            background: #eff6ff;
+            border: 1px solid #dbeafe;
+            border-radius: 999px;
+            padding: 0.35rem 0.75rem;
+            font-size: 0.74rem;
+            font-weight: 800;
+            margin-bottom: 0.75rem;
+        }
+
+        .header-title {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            color: var(--text);
+            font-size: clamp(1.7rem, 4vw, 2.35rem);
+            line-height: 1.1;
+            font-weight: 800;
+            letter-spacing: 0;
+        }
+
+        .title-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 1rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            background: linear-gradient(135deg, var(--blue), var(--indigo));
+            box-shadow: 0 12px 24px rgba(59, 130, 246, 0.24);
+            flex: 0 0 auto;
+        }
+
+        .header-subtitle {
+            color: var(--muted);
+            margin-top: 0.6rem;
+            font-size: 0.92rem;
+            font-weight: 600;
+        }
+
+        .back-btn {
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            color: #2563eb;
+            min-height: 44px;
+            padding: 0.7rem 1rem;
+            border-radius: 0.85rem;
+            text-decoration: none;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.55rem;
+            transition: all 0.2s;
+            cursor: pointer;
+            font-family: inherit;
+            white-space: nowrap;
+        }
+
+        .back-btn:hover {
+            background: #eff6ff;
+            border-color: #bfdbfe;
+            transform: translateY(-1px);
+        }
+
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .stat-box {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 1.15rem;
+            padding: 1.1rem;
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+            min-width: 0;
+        }
+
+        .stat-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 0.95rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
+            font-size: 1rem;
+        }
+
+        .stat-icon.success { background: #ecfdf5; color: var(--green); }
+        .stat-icon.warning { background: #fffbeb; color: var(--amber); }
+        .stat-icon.primary { background: #eff6ff; color: #2563eb; }
+
+        .stat-content { min-width: 0; }
+
+        .stat-number {
+            color: var(--text);
+            font-size: clamp(1.2rem, 2.5vw, 1.65rem);
+            line-height: 1.15;
+            font-weight: 800;
+            overflow-wrap: anywhere;
+        }
+
+        .stat-label {
+            color: var(--muted);
+            font-size: 0.72rem;
+            margin-top: 0.35rem;
+            text-transform: uppercase;
+            font-weight: 800;
+        }
+
+        .text-success { color: var(--green) !important; }
+        .text-warning { color: var(--amber) !important; }
+        .text-primary { color: #2563eb !important; }
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: minmax(250px, 330px) minmax(0, 1fr);
+            gap: 1.25rem;
+            align-items: start;
+        }
+
+        .filter-card,
+        .payment-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 1.25rem;
+            box-shadow: var(--shadow);
+        }
+
+        .filter-card { padding: 1.1rem; position: sticky; top: 1rem; }
+
+        .filter-label {
+            font-size: 0.82rem;
+            font-weight: 800;
+            color: #334155;
+            margin-bottom: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            text-transform: uppercase;
+        }
+
+        .projects-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
+
+        .project-card {
+            width: 100%;
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 0.8rem;
+            border-radius: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.84rem;
+            font-weight: 800;
+            display: grid;
+            grid-template-columns: 34px minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 0.65rem;
+            text-align: left;
+        }
+
+        .project-card i {
+            width: 34px;
+            height: 34px;
+            border-radius: 0.75rem;
+            background: #e0f2fe;
+            color: #0369a1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .project-name-filter {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .project-card:hover {
+            background: #eff6ff;
+            border-color: #bfdbfe;
+            transform: translateY(-1px);
+        }
+
+        .project-card.active {
+            background: linear-gradient(135deg, #3b82f6, #6366f1);
+            border-color: transparent;
+            color: #ffffff;
+            box-shadow: 0 12px 24px rgba(59, 130, 246, 0.22);
+        }
+
+        .project-card.active i {
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+        }
+
+        .project-card.active .project-name-filter { color: #ffffff; }
+
+        .project-badge {
+            background: #dbeafe;
+            color: #2563eb;
+            font-size: 0.7rem;
+            font-weight: 800;
+            min-width: 26px;
+            height: 26px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 999px;
+        }
+
+        .project-card.active .project-badge {
+            background: rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+        }
+
+        .payment-card {
+            padding: 1.2rem;
+            overflow: hidden;
+        }
+
+        .payment-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1rem;
+            gap: 1rem;
+        }
+
+        .payment-title {
+            color: var(--text);
+            font-size: 1.2rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            min-width: 0;
+        }
+
+        .payment-title span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .payment-title i {
+            color: #2563eb;
+            background: #eff6ff;
+            width: 38px;
+            height: 38px;
+            border-radius: 0.85rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
+        }
+
+        .payment-count {
+            color: #475569;
+            font-size: 0.88rem;
+            font-weight: 800;
+            white-space: nowrap;
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            padding: 0.65rem 0.8rem;
+            border-radius: 0.85rem;
+        }
+
+        .progress-wrap {
+            margin-bottom: 1.05rem;
+            padding: 0.85rem;
+            border: 1px solid #edf2f7;
+            border-radius: 1rem;
+            background: #fbfdff;
+        }
+
+        .progress-meta {
+            display: flex;
+            justify-content: space-between;
+            color: var(--muted);
+            font-size: 0.78rem;
+            font-weight: 800;
+            margin-bottom: 0.55rem;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 9px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0;
+            background: linear-gradient(90deg, #10b981, #3b82f6);
+            border-radius: inherit;
+        }
+
+        .payment-list {
+            max-height: 430px;
+            overflow-y: auto;
+            padding-right: 0.25rem;
+        }
+
+        .payment-list::-webkit-scrollbar { width: 8px; }
+        .payment-list::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+        .payment-row {
+            display: grid;
+            grid-template-columns: minmax(120px, 0.75fr) minmax(120px, auto) minmax(0, 1fr);
+            align-items: center;
+            gap: 1rem;
+            padding: 0.95rem 0;
+            border-bottom: 1px solid #eef2f7;
+        }
+
+        .payment-row:last-child { border-bottom: none; }
+
+        .payment-date {
+            color: #475569;
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            font-size: 0.85rem;
+            font-weight: 700;
+        }
+
+        .payment-date i {
+            width: 30px;
+            height: 30px;
+            border-radius: 0.7rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #2563eb;
+            background: #eff6ff;
+            flex: 0 0 auto;
+        }
+
+        .payment-amount {
+            color: var(--green);
+            font-weight: 800;
+            font-size: 1rem;
+            text-align: right;
+        }
+
+        .payment-note {
+            color: var(--muted);
+            font-size: 0.83rem;
+            line-height: 1.45;
+            text-align: right;
+            overflow-wrap: anywhere;
+        }
+
+        .payment-footer {
+            margin-top: 1rem;
+            padding: 1rem;
+            text-align: right;
+            font-weight: 800;
+            border-radius: 1rem;
+            background: #ecfdf5;
+            border: 1px solid #bbf7d0;
+        }
+
+        .empty-state,
+        .loading {
+            color: var(--muted);
+            text-align: center;
+            padding: 3rem 1rem;
+            font-weight: 700;
+        }
+
+        .empty-state i,
+        .loading i {
+            color: #2563eb;
+            font-size: 1.7rem;
+            margin-bottom: 0.65rem;
+        }
+
+        @media (max-width: 900px) {
+            .stats-row { grid-template-columns: 1fr; }
+            .content-grid { grid-template-columns: 1fr; }
+            .filter-card { position: static; }
+            .projects-list { flex-direction: row; overflow-x: auto; padding-bottom: 0.15rem; }
+            .project-card { min-width: 230px; }
+        }
+
+        @media (max-width: 640px) {
+            .container { width: min(100% - 24px, 1180px); padding-top: 1rem; }
+            .header { padding: 1rem; border-radius: 1rem; }
+            .title-icon { width: 42px; height: 42px; border-radius: 0.85rem; }
+            .back-btn { width: 100%; justify-content: center; }
+            .stat-box { padding: 0.95rem; }
+            .payment-card { padding: 1rem; }
+            .payment-header { flex-direction: column; }
+            .payment-count { width: 100%; white-space: normal; }
+            .payment-row {
+                grid-template-columns: 1fr;
+                gap: 0.45rem;
+                align-items: start;
+            }
+            .payment-amount,
+            .payment-note { text-align: left; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="app">
+        <div class="loading">
+            <i class="fas fa-spinner fa-spin"></i><br>
+            Loading payment history...
+        </div>
+    </div>
+
+    <script>
+        const supabaseUrl = 'https://qgxuifytedouxhigfxfw.supabase.co';
+        const supabaseKey = 'sb_publishable_RUIm4K2_ERU0DSht6rmZQQ_pXCRglp-';
+        const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+        
+        let currentUser = null;
+        let projects = [];
+        let allPayments = [];
+        let currentClient = null;
+        let selectedProjectId = null;
+        
+        function checkAuth() {
+            const storedUser = localStorage.getItem('currentUser') || sessionStorage.getItem('currentUser');
+            if (!storedUser) {
+                window.location.href = 'Login.html';
+                return false;
+            }
+            currentUser = JSON.parse(storedUser);
+            return true;
+        }
+        
+        function getClientIdFromUrl() {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get('id') || urlParams.get('client');
+        }
+        
+        async function loadData(clientId) {
+            try {
+                const { data: clientData, error: clientError } = await supabaseClient
+                    .from('clients')
+                    .select('*')
+                    .eq('id', clientId)
+                    .single();
+                
+                if (clientError) throw clientError;
+                currentClient = clientData;
+                
+                const { data: projectsData, error: projectsError } = await supabaseClient
+                    .from('clients')
+                    .select('*')
+                    .eq('client_name', clientData.client_name)
+                    .eq('mobile', clientData.mobile)
+                    .order('created_at', { ascending: false });
+                
+                if (projectsError) throw projectsError;
+                projects = projectsData || [];
+                
+                const projectIds = projects.map(p => p.id);
+                const { data: payments, error: paymentsError } = await supabaseClient
+                    .from('payments')
+                    .select('*')
+                    .in('client_id', projectIds);
+                
+                if (paymentsError) throw paymentsError;
+                allPayments = payments || [];
+                
+                for (let project of projects) {
+                    const projectPayments = allPayments.filter(p => p.client_id === project.id);
+                    project.paidAmount = projectPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+                    project.payments = projectPayments;
+                    project.pendingAmount = Math.max((project.quotation_amount || 0) - project.paidAmount, 0);
+                }
+                
+                if (projects.length > 0 && !selectedProjectId) {
+                    selectedProjectId = projects[0].id;
+                }
+                
+                renderApp();
+            } catch (err) {
+                console.error(err);
+                document.getElementById('app').innerHTML = `<div class="loading">Error: ${err.message}</div>`;
+            }
+        }
+        
+        function formatDate(dateStr) {
+            if (!dateStr) return '-';
+            const d = new Date(dateStr);
+            return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+        
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('en-IN', {
+                style: 'currency',
+                currency: 'INR',
+                maximumFractionDigits: 0
+            }).format(amount || 0);
+        }
+        
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[m]);
+        }
+        
+        window.selectProject = function(projectId) {
+            selectedProjectId = projectId;
+            renderApp();
+        };
+        
+        function getSelectedProject() {
+            return projects.find(p => p.id == selectedProjectId);
+        }
+        
+        function renderApp() {
+            const selectedProject = getSelectedProject();
+            const quoteAmount = selectedProject?.quotation_amount || 0;
+            const paidAmount = selectedProject?.paidAmount || 0;
+            const paidPercent = quoteAmount > 0 ? Math.min(Math.round((paidAmount / quoteAmount) * 100), 100) : 0;
+            
+            let totalPaid = 0, totalPending = 0;
+            for (let p of projects) {
+                totalPaid += p.paidAmount || 0;
+                totalPending += p.pendingAmount || 0;
+            }
+            
+            let projectsHtml = '';
+            for (let p of projects) {
+                const isActive = selectedProjectId === p.id;
+                projectsHtml += `
+                    <div class="project-card ${isActive ? 'active' : ''}" onclick="selectProject(${p.id})">
+                        <i class="fas fa-folder"></i>
+                        <span class="project-name-filter">${escapeHtml(p.project_name)}</span>
+                        <span class="project-badge">${p.payments?.length || 0}</span>
+                    </div>
+                `;
+            }
+            
+            let paymentsHtml = '';
+            if (selectedProject) {
+                if (selectedProject.payments && selectedProject.payments.length > 0) {
+                    for (let pay of selectedProject.payments) {
+                        paymentsHtml += `
+                            <div class="payment-row">
+                                <div class="payment-date">
+                                    <i class="fas fa-calendar-alt"></i> ${formatDate(pay.payment_date)}
+                                </div>
+                                <div class="payment-amount">${formatCurrency(pay.amount)}</div>
+                                <div class="payment-note">${escapeHtml(pay.notes || '-')}</div>
+                            </div>
+                        `;
+                    }
+                } else {
+                    paymentsHtml = '<div class="empty-state"><i class="fas fa-credit-card"></i><br>No payments recorded for this project</div>';
+                }
+            }
+            
+            const html = `
+                <div class="header">
+                    <div>
+                        <div class="header-kicker"><i class="fas fa-receipt"></i> Client Payment Ledger</div>
+                        <h1 class="header-title">
+                            <span class="title-icon"><i class="fas fa-credit-card"></i></span>
+                            Payment History
+                        </h1>
+                        <p class="header-subtitle">${escapeHtml(currentClient.client_name)} - ${escapeHtml(currentClient.mobile)}</p>
+                    </div>
+                    <button class="back-btn" onclick="window.location.href='Payments.html'">
+                        <i class="fas fa-arrow-left"></i> Back to Payments
+                    </button>
+                </div>
+                
+                <div class="stats-row">
+                    <div class="stat-box">
+                        <div class="stat-icon success"><i class="fas fa-check"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-number text-success">${formatCurrency(totalPaid)}</div>
+                            <div class="stat-label">Total Paid</div>
+                        </div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-icon warning"><i class="fas fa-clock"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-number text-warning">${formatCurrency(totalPending)}</div>
+                            <div class="stat-label">Total Pending</div>
+                        </div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-icon primary"><i class="fas fa-briefcase"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-number text-primary">${projects.length}</div>
+                            <div class="stat-label">Total Projects</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="content-grid">
+                    <div class="filter-card">
+                        <div class="filter-label">
+                            <i class="fas fa-filter"></i> Filter by Project
+                        </div>
+                        <div class="projects-list">
+                            ${projectsHtml}
+                        </div>
+                    </div>
+                
+                    ${selectedProject ? `
+                    <div class="payment-card">
+                        <div class="payment-header">
+                            <div class="payment-title">
+                                <i class="fas fa-folder-open"></i>
+                                <span>${escapeHtml(selectedProject.project_name)}</span>
+                            </div>
+                            <div class="payment-count">
+                                <span class="text-success">${formatCurrency(selectedProject.paidAmount)}</span>
+                                <span> / </span>
+                                <span>${formatCurrency(selectedProject.quotation_amount)}</span>
+                            </div>
+                        </div>
+                        <div class="progress-wrap">
+                            <div class="progress-meta">
+                                <span>Payment progress</span>
+                                <span>${paidPercent}% complete</span>
+                            </div>
+                            <div class="progress-track">
+                                <div class="progress-fill" style="width: ${paidPercent}%"></div>
+                            </div>
+                        </div>
+                        <div class="payment-list">
+                            ${paymentsHtml}
+                        </div>
+                        ${selectedProject.payments && selectedProject.payments.length > 0 ? `
+                        <div class="payment-footer text-success">
+                            Total Paid: ${formatCurrency(selectedProject.paidAmount)}
+                        </div>
+                        ` : ''}
+                    </div>
+                    ` : '<div class="payment-card"><div class="empty-state">Select a project to view payments</div></div>'}
+                </div>
+            `;
+            
+            document.getElementById('app').innerHTML = html;
+        }
+        async function initialize() {
+            if (!checkAuth()) return;
+            const clientId = getClientIdFromUrl();
+            if (!clientId) {
+                document.getElementById('app').innerHTML = '<div class="loading">No client selected. <a href="Payments.html" style="color: #60a5fa;">Go back to Payments</a></div>';
+                return;
+            }
+            await loadData(clientId);
+        }
+        
+        initialize();
+    </script>
+</body>
+</html>
